@@ -49,6 +49,12 @@ def main():
     body = "".join(
         [
             item("Workspace", "Workspace"),
+            # Éclairage "Future" (le plus beau) : ne se règle pas par script
+            '<Item class="Lighting" referent="' + ref() + '"><Properties>'
+            '<string name="Name">Lighting</string>'
+            '<token name="Technology">4</token>'
+            '<bool name="GlobalShadows">true</bool>'
+            "</Properties></Item>",
             item("ReplicatedStorage", "ReplicatedStorage", folder("Shared", SRC / "shared")),
             item("ServerScriptService", "ServerScriptService", folder("Server", SRC / "server")),
             item(

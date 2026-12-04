@@ -36,7 +36,7 @@ local function buy(player, entry)
 		return
 	end
 	if not S.Base.FreeSlot(player) then
-		S.Notify(player, "Base full! Sell a goober or Rebirth for more slots", Color3.fromRGB(255, 120, 120))
+		S.Notify(player, "Base full! Sell a brainrot or Rebirth for more slots", Color3.fromRGB(255, 120, 120))
 		return
 	end
 	entry.Sold = true
@@ -48,7 +48,9 @@ local function buy(player, entry)
 	local rarity = Config.RarityByName[def.Rarity]
 	local name = (entry.Mut ~= "Normal" and (entry.Mut .. " ") or "") .. def.Name
 	S.Notify(player, "You got " .. name .. "!", rarity.Color)
-	if rarity.Order >= 5 or entry.Mut == "Rainbow" then
+	if rarity.Order >= Config.GlobalAnnounceOrder then
+		S.Event.Global(player.DisplayName .. " just got a " .. def.Rarity:upper() .. " " .. name .. "!", rarity.Color)
+	elseif rarity.Order >= 5 or entry.Mut == "Rainbow" or entry.Mut == "Galaxy" then
 		S.NotifyAll(player.DisplayName .. " bought a " .. def.Rarity:upper() .. " " .. name .. "!", rarity.Color)
 	end
 end
@@ -80,9 +82,20 @@ local function spawnGoober()
 	model.Parent = folder
 	table.insert(active, entry)
 
+	-- HYPE quand un brainrot rare arrive
 	local rarity = Config.RarityByName[def.Rarity]
-	if rarity.Order >= 6 or mut == "Rainbow" or (def.Rarity == "Festive" and (def.Weight or 1) <= 0.25) then
-		S.NotifyAll("A " .. def.Rarity:upper() .. " " .. def.Name .. " is on the conveyor!", rarity.Color)
+	local name = (mut ~= "Normal" and (mut .. " ") or "") .. def.Name
+	local grad = Config.Gradients[rarity.Gradient or ""]
+	local hypeColor = grad and grad[1] or rarity.Color
+	if rarity.Order >= Config.GlobalAnnounceOrder then
+		S.Event.Hype(rarity.Name:upper() .. " SPAWNED!\n" .. name, hypeColor, 3)
+		S.Event.Global("A " .. rarity.Name:upper() .. " " .. name .. " spawned in a server!", hypeColor)
+	elseif rarity.Order >= 6 then
+		S.Event.Hype(rarity.Name:upper() .. "!\n" .. name, hypeColor, 2)
+		S.NotifyAll("A " .. rarity.Name:upper() .. " " .. name .. " is on the conveyor! RUN!", hypeColor)
+	elseif rarity.Order >= 5 or mut == "Rainbow" or mut == "Galaxy" or (def.Rarity == "Festive" and (def.Weight or 1) <= 0.25) then
+		S.Event.Hype(rarity.Name:upper() .. " - " .. name, hypeColor, 1)
+		S.NotifyAll("A " .. rarity.Name:upper() .. " " .. name .. " is on the conveyor!", hypeColor)
 	end
 end
 
@@ -93,8 +106,11 @@ function ConveyorService.Start()
 
 	task.spawn(function()
 		while true do
-			spawnGoober()
-			task.wait(Config.SpawnInterval)
+			local ok, err = pcall(spawnGoober)
+			if not ok then
+				warn("[Conveyor] " .. tostring(err))
+			end
+			task.wait(S.Event.GetSpawnInterval())
 		end
 	end)
 
@@ -111,9 +127,10 @@ function ConveyorService.Start()
 					e.Model:Destroy()
 					table.remove(active, i)
 				else
-					local y = 1 + e.Size / 2 + math.abs(math.sin(e.T * 5)) * 0.5
+					-- petite marche dandinante
+					local y = 1 + e.Size / 2 + math.abs(math.sin(e.T * 6)) * 0.45
 					local pos = Vector3.new(e.X, y, 0)
-					e.Model:PivotTo(CFrame.lookAt(pos, pos + Vector3.xAxis))
+					e.Model:PivotTo(CFrame.lookAt(pos, pos + Vector3.xAxis) * CFrame.Angles(0, 0, math.sin(e.T * 6) * 0.12))
 				end
 			end
 		end

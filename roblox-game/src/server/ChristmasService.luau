@@ -105,18 +105,25 @@ local function decorate()
 	deco.Name = "ChristmasDeco"
 	deco.Parent = workspace
 
-	-- sol enneigé
-	if map and map:FindFirstChild("Ground") then
-		map.Ground.Material = Enum.Material.Snow
-		map.Ground.Color = Color3.fromRGB(235, 240, 250)
+	-- sol enneigé (terrain)
+	local region = Region3.new(Vector3.new(-304, -20, -224), Vector3.new(304, 8, 224)):ExpandToGrid(4)
+	for _, mat in { Enum.Material.Grass, Enum.Material.Ground, Enum.Material.Sand } do
+		pcall(function()
+			workspace.Terrain:ReplaceMaterial(region, 4, mat, Enum.Material.Snow)
+		end)
 	end
-	-- rails façon sucre d'orge
+	-- arbres et buissons enneigés, rails façon sucre d'orge
 	if map then
-		for _, d in map:GetChildren() do
-			if d.Name == "Rail" then
-				d.Color = RED
-			elseif d.Name == "Portal" then
-				d.Color = GREEN
+		for _, d in map:GetDescendants() do
+			if d:IsA("BasePart") then
+				if d.Name == "Rail" then
+					d.Color = RED
+				elseif d.Name == "Portal" then
+					d.Color = GREEN
+				elseif d.Name == "Leaves" or d.Name == "Bush" then
+					d.Color = d.Color:Lerp(WHITE, 0.55)
+					d.Material = Enum.Material.Snow
+				end
 			end
 		end
 	end
@@ -149,7 +156,7 @@ local function decorate()
 			CollectionService:AddTag(bulb, "XmasLight")
 		end
 		-- bonnet de Noël sur le panneau
-		part({ Name = "Snow", Size = Vector3.new(57, 0.6, 51), CFrame = cf * CFrame.new(0, 18.3, 0), Color = WHITE, Material = Enum.Material.Snow, CanCollide = false, Parent = deco })
+		part({ Name = "Snow", Size = Vector3.new(57, 0.6, 51), CFrame = cf * CFrame.new(0, 18.7, 0), Color = WHITE, Material = Enum.Material.Snow, CanCollide = false, Parent = deco })
 	end
 
 	-- bonhommes de neige près du spawn
@@ -441,7 +448,7 @@ ChristmasService.Products.ChristmasBundle = function(player)
 	for _ = 1, 3 do
 		giveFestive(player, true)
 	end
-	S.Notify(player, "Christmas Bundle: +" .. Util.Money(amount) .. " and 3 Festive goobers!", GOLD)
+	S.Notify(player, "Christmas Bundle: +" .. Util.Money(amount) .. " and 3 Festive brainrots!", GOLD)
 	return true
 end
 
@@ -463,7 +470,7 @@ ChristmasService.Products.FrozenTouch = function(player)
 		-- rien à geler : on rembourse en argent (1h de revenu)
 		local amount = math.floor(math.max(50000, S.Base.IncomePerSec(player) * 3600))
 		S.Progress.AddCash(player, amount)
-		S.Notify(player, "No Normal goober to freeze - got +" .. Util.Money(amount) .. " instead", GOLD)
+		S.Notify(player, "No Normal brainrot to freeze - got +" .. Util.Money(amount) .. " instead", GOLD)
 		return true
 	end
 	local data, model = S.Base.TakeFromSlot(base, best)

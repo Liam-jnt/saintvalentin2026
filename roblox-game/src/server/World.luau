@@ -1,5 +1,10 @@
 --!nocheck
--- Construit toute la map en code : sol, tapis roulant, 8 bases, spawn, leaderboard
+-- ============================================================
+--  Construit toute la map en code :
+--  terrain (herbe, allées pavées, étangs), arbres, buissons, lampadaires,
+--  fontaine, tapis roulant avec portails, 8 maisons-bases avec piédestaux,
+--  spawn et classement.
+-- ============================================================
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -11,15 +16,19 @@ local BASE_W = 56 -- largeur (X local)
 local BASE_D = 50 -- profondeur (Z local)
 local WALL_H = 16
 local DOOR_W = 14
+local UP = CFrame.Angles(0, 0, math.pi / 2) -- cylindre vertical
+
+local M = Enum.Material
+local C = Color3.fromRGB
 
 local function part(props)
-	local p = Instance.new("Part")
+	local p = Instance.new(props.Class or "Part")
 	p.Anchored = true
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Material = Enum.Material.SmoothPlastic
+	p.Material = M.SmoothPlastic
 	for k, v in props do
-		if k ~= "Parent" then
+		if k ~= "Parent" and k ~= "Class" then
 			p[k] = v
 		end
 	end
@@ -32,11 +41,12 @@ local function surfaceText(parentPart, face, text, color, bg)
 	sg.Face = face
 	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	sg.PixelsPerStud = 30
+	sg.LightInfluence = 0
 	sg.Parent = parentPart
 	local l = Instance.new("TextLabel")
 	l.Name = "Text"
 	l.Size = UDim2.fromScale(1, 1)
-	l.BackgroundColor3 = bg or Color3.fromRGB(30, 30, 40)
+	l.BackgroundColor3 = bg or C(30, 30, 40)
 	l.BackgroundTransparency = bg and 0 or 1
 	l.Font = Enum.Font.FredokaOne
 	l.TextScaled = true
@@ -47,31 +57,275 @@ local function surfaceText(parentPart, face, text, color, bg)
 	return l
 end
 
+local function light(parent, color, range, brightness)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = range
+	l.Brightness = brightness or 1.5
+	l.Shadows = false
+	l.Parent = parent
+	return l
+end
+
+-- ------------------------------------------------------------
+-- Lumière & ciel
+-- ------------------------------------------------------------
 local function setupLighting()
-	Lighting.ClockTime = 14.5
-	Lighting.Brightness = 2.5
+	Lighting.ClockTime = 14.3
+	Lighting.Brightness = 3
 	Lighting.GlobalShadows = true
-	Lighting.OutdoorAmbient = Color3.fromRGB(140, 140, 160)
-	if not Lighting:FindFirstChildOfClass("Atmosphere") then
-		local a = Instance.new("Atmosphere")
-		a.Density = 0.25
-		a.Color = Color3.fromRGB(200, 220, 255)
-		a.Decay = Color3.fromRGB(120, 160, 255)
-		a.Parent = Lighting
-	end
+	Lighting.EnvironmentDiffuseScale = 1
+	Lighting.EnvironmentSpecularScale = 1
+	Lighting.ShadowSoftness = 0.25
+	Lighting.Ambient = C(70, 70, 80)
+	Lighting.OutdoorAmbient = C(150, 150, 165)
+	local a = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+	a.Density = 0.28
+	a.Offset = 0.1
+	a.Color = C(199, 220, 255)
+	a.Decay = C(110, 150, 230)
+	a.Glare = 0.3
+	a.Haze = 1.2
+	a.Parent = Lighting
 	if not Lighting:FindFirstChildOfClass("Sky") then
-		Instance.new("Sky").Parent = Lighting
+		local sky = Instance.new("Sky")
+		sky.SunAngularSize = 14
+		sky.Parent = Lighting
 	end
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.4
-	bloom.Threshold = 1.5
+	bloom.Intensity = 0.6
+	bloom.Size = 30
+	bloom.Threshold = 1.2
 	bloom.Parent = Lighting
+	local rays = Instance.new("SunRaysEffect")
+	rays.Intensity = 0.08
+	rays.Spread = 0.6
+	rays.Parent = Lighting
 	local cc = Instance.new("ColorCorrectionEffect")
-	cc.Saturation = 0.2
-	cc.Contrast = 0.05
+	cc.Name = "MainGrade"
+	cc.Saturation = 0.25
+	cc.Contrast = 0.08
+	cc.Brightness = 0.02
 	cc.Parent = Lighting
 end
 
+-- ------------------------------------------------------------
+-- Terrain
+-- ------------------------------------------------------------
+local function buildTerrain()
+	local T = workspace.Terrain
+	T:Clear()
+	-- sol en herbe (surface à y = 0)
+	T:FillBlock(CFrame.new(0, -8, 0), Vector3.new(600, 16, 440), M.Grass)
+	-- grandes allées pavées de chaque côté du tapis roulant
+	for _, z in { 20, -20 } do
+		T:FillBlock(CFrame.new(0, -1, z), Vector3.new(360, 2.2, 24), M.Pavement)
+	end
+	-- bordures en pierre
+	for _, z in { 33, -33, 7.5, -7.5 } do
+		T:FillBlock(CFrame.new(0, -1, z), Vector3.new(360, 2.2, 3), M.Cobblestone)
+	end
+	-- place du spawn
+	T:FillCylinder(CFrame.new(0, -1, 20), 2.2, 16, M.Cobblestone)
+	-- allées derrière les bases
+	for _, x in { -140, -70, 0, 70, 140 } do
+		T:FillBlock(CFrame.new(x, -1, 110), Vector3.new(10, 2.2, 60), M.Ground)
+		T:FillBlock(CFrame.new(x, -1, -110), Vector3.new(10, 2.2, 60), M.Ground)
+	end
+	-- étangs dans les coins
+	for _, p in { Vector3.new(-225, 0, 150), Vector3.new(225, 0, -150), Vector3.new(-230, 0, -40), Vector3.new(230, 0, 40) } do
+		T:FillCylinder(CFrame.new(p + Vector3.new(0, -3, 0)), 5, 22, M.Sand)
+		T:FillCylinder(CFrame.new(p + Vector3.new(0, -2.2, 0)), 4, 19, M.Water)
+	end
+	pcall(function()
+		T.Decoration = true -- herbe animée
+	end)
+	T.WaterColor = C(40, 150, 200)
+	T.WaterTransparency = 0.6
+	T.WaterWaveSize = 0.12
+	if not T:FindFirstChildOfClass("Clouds") then
+		local clouds = Instance.new("Clouds")
+		clouds.Cover = 0.55
+		clouds.Density = 0.6
+		clouds.Parent = T
+	end
+end
+
+-- ------------------------------------------------------------
+-- Décor : arbres, buissons, rochers, lampadaires, fontaine
+-- ------------------------------------------------------------
+local function tree(parent, pos, scale, rng)
+	local m = Instance.new("Model")
+	m.Name = "Tree"
+	m.Parent = parent
+	local h = 10 * scale
+	part({ Name = "Trunk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 1.8 * scale, 1.8 * scale), CFrame = CFrame.new(pos + Vector3.new(0, h / 2, 0)) * UP, Color = C(110, 75, 45), Material = M.Wood, Parent = m })
+	local greens = { C(70, 170, 70), C(90, 190, 80), C(55, 150, 75), C(110, 200, 90) }
+	for i = 1, 4 do
+		local off = Vector3.new(rng:NextNumber(-2.5, 2.5) * scale, h + rng:NextNumber(-1, 3) * scale, rng:NextNumber(-2.5, 2.5) * scale)
+		local s = rng:NextNumber(6, 9) * scale
+		part({ Name = "Leaves", Shape = Enum.PartType.Ball, Size = Vector3.one * s, CFrame = CFrame.new(pos + off), Color = greens[rng:NextInteger(1, #greens)], Material = M.Grass, CanCollide = false, Parent = m })
+	end
+	return m
+end
+
+local function bush(parent, pos, s, rng)
+	part({ Name = "Bush", Shape = Enum.PartType.Ball, Size = Vector3.one * s, CFrame = CFrame.new(pos + Vector3.new(0, s * 0.3, 0)), Color = C(60, 160, 70):Lerp(C(110, 200, 90), rng:NextNumber()), Material = M.Grass, Parent = parent })
+	if rng:NextNumber() < 0.5 then
+		for _ = 1, 3 do
+			local o = Vector3.new(rng:NextNumber(-s / 2.5, s / 2.5), s * 0.55, rng:NextNumber(-s / 2.5, s / 2.5))
+			part({ Name = "Flower", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.7, CFrame = CFrame.new(pos + o), Color = ({ C(255, 90, 140), C(255, 230, 80), C(255, 255, 255), C(170, 110, 255) })[rng:NextInteger(1, 4)], Material = M.Neon, CanCollide = false, Parent = parent })
+		end
+	end
+end
+
+local function lamp(parent, pos)
+	part({ Name = "LampBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 2.2, 2.2), CFrame = CFrame.new(pos + Vector3.new(0, 0.5, 0)) * UP, Color = C(35, 35, 40), Material = M.Metal, Parent = parent })
+	part({ Name = "LampPole", Shape = Enum.PartType.Cylinder, Size = Vector3.new(11, 0.6, 0.6), CFrame = CFrame.new(pos + Vector3.new(0, 6, 0)) * UP, Color = C(35, 35, 40), Material = M.Metal, Parent = parent })
+	local bulb = part({ Name = "LampBulb", Shape = Enum.PartType.Ball, Size = Vector3.one * 2.2, CFrame = CFrame.new(pos + Vector3.new(0, 12, 0)), Color = C(255, 220, 150), Material = M.Neon, CanCollide = false, Parent = parent })
+	part({ Name = "LampCap", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 2.8, 2.8), CFrame = CFrame.new(pos + Vector3.new(0, 13.3, 0)) * UP, Color = C(35, 35, 40), Material = M.Metal, Parent = parent })
+	light(bulb, C(255, 210, 150), 28, 1.6)
+end
+
+local function fountain(parent, pos)
+	local m = Instance.new("Model")
+	m.Name = "Fountain"
+	m.Parent = parent
+	part({ Name = "Rim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 20, 20), CFrame = CFrame.new(pos + Vector3.new(0, 1, 0)) * UP, Color = C(225, 220, 210), Material = M.Marble, Parent = m })
+	part({ Name = "Water", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 17.5, 17.5), CFrame = CFrame.new(pos + Vector3.new(0, 1.9, 0)) * UP, Color = C(60, 170, 230), Material = M.Glass, Transparency = 0.25, CanCollide = false, Parent = m })
+	part({ Name = "Column", Shape = Enum.PartType.Cylinder, Size = Vector3.new(6, 2.5, 2.5), CFrame = CFrame.new(pos + Vector3.new(0, 4, 0)) * UP, Color = C(225, 220, 210), Material = M.Marble, Parent = m })
+	part({ Name = "Bowl", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 8, 8), CFrame = CFrame.new(pos + Vector3.new(0, 7.2, 0)) * UP, Color = C(225, 220, 210), Material = M.Marble, Parent = m })
+	local top = part({ Name = "TopWater", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 7, 7), CFrame = CFrame.new(pos + Vector3.new(0, 7.75, 0)) * UP, Color = C(60, 170, 230), Material = M.Glass, Transparency = 0.25, CanCollide = false, Parent = m })
+	local spray = Instance.new("ParticleEmitter")
+	spray.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	spray.Color = ColorSequence.new(C(200, 235, 255))
+	spray.Rate = 80
+	spray.Lifetime = NumberRange.new(1, 1.5)
+	spray.Speed = NumberRange.new(12, 16)
+	spray.SpreadAngle = Vector2.new(12, 12)
+	spray.Acceleration = Vector3.new(0, -25, 0)
+	spray.Size = NumberSequence.new(0.5)
+	spray.EmissionDirection = Enum.NormalId.Right -- axe X du cylindre = vers le haut
+	spray.LightEmission = 0.5
+	spray.Parent = top
+	light(top, C(120, 200, 255), 18, 1)
+end
+
+local function buildDecor(map)
+	local deco = Instance.new("Folder")
+	deco.Name = "Decor"
+	deco.Parent = map
+	local rng = Random.new(2026)
+
+	-- forêt tout autour
+	local placed = 0
+	local tries = 0
+	while placed < 70 and tries < 800 do
+		tries += 1
+		local x, z = rng:NextNumber(-285, 285), rng:NextNumber(-205, 205)
+		local outside = math.abs(z) > 96 or math.abs(x) > 168
+		local nearPond = false
+		for _, p in { Vector3.new(-225, 0, 150), Vector3.new(225, 0, -150), Vector3.new(-230, 0, -40), Vector3.new(230, 0, 40) } do
+			if (Vector3.new(x, 0, z) - p).Magnitude < 28 then
+				nearPond = true
+			end
+		end
+		local onPath = false
+		for _, px in { -140, -70, 0, 70, 140 } do
+			if math.abs(x - px) < 9 and math.abs(z) < 145 then
+				onPath = true
+			end
+		end
+		if outside and not nearPond and not onPath then
+			tree(deco, Vector3.new(x, 0, z), rng:NextNumber(0.9, 1.6), rng)
+			placed += 1
+		end
+	end
+	-- buissons fleuris le long des allées
+	for x = -160, 160, 16 do
+		for _, z in { 34.5, -34.5 } do
+			local nearDoor = false
+			for _, dx in { -105, -35, 35, 105 } do
+				if math.abs(x - dx) < 12 then
+					nearDoor = true
+				end
+			end
+			if not nearDoor and math.abs(x) > 14 then
+				bush(deco, Vector3.new(x, 0, z + (z > 0 and -0.5 or 0.5)), rng:NextNumber(3, 4.5), rng)
+			end
+		end
+	end
+	-- rochers
+	for _ = 1, 18 do
+		local x, z = rng:NextNumber(-280, 280), rng:NextNumber(-200, 200)
+		if math.abs(z) > 100 or math.abs(x) > 170 then
+			local s = rng:NextNumber(3, 7)
+			part({ Name = "Rock", Shape = Enum.PartType.Ball, Size = Vector3.one * s, CFrame = CFrame.new(x, s * 0.2, z), Color = C(120, 125, 130), Material = M.Slate, Parent = deco })
+		end
+	end
+	-- lampadaires
+	for _, x in { -140, -70, 70, 140 } do
+		for _, z in { 31, -31 } do
+			lamp(deco, Vector3.new(x, 0, z))
+		end
+	end
+	for _, x in { -170, 170 } do
+		lamp(deco, Vector3.new(x, 0, 12))
+		lamp(deco, Vector3.new(x, 0, -12))
+	end
+	-- fontaine (remplacée par le grand sapin pendant Noël)
+	if not Config.IsChristmas() then
+		fountain(deco, Vector3.new(0, 0, -20))
+	end
+	-- murs invisibles au bord de la map
+	for _, w in { { Vector3.new(0, 30, 212), Vector3.new(600, 80, 2) }, { Vector3.new(0, 30, -212), Vector3.new(600, 80, 2) }, { Vector3.new(292, 30, 0), Vector3.new(2, 80, 440) }, { Vector3.new(-292, 30, 0), Vector3.new(2, 80, 440) } } do
+		part({ Name = "Boundary", Size = w[2], CFrame = CFrame.new(w[1]), Transparency = 1, Parent = deco })
+	end
+end
+
+-- ------------------------------------------------------------
+-- Tapis roulant
+-- ------------------------------------------------------------
+local function buildConveyor(map)
+	local length = Config.ConveyorEndX - Config.ConveyorStartX + 20
+	part({ Name = "ConveyorFrame", Size = Vector3.new(length + 4, 0.7, 16), CFrame = CFrame.new(0, 0.35, 0), Color = C(55, 58, 68), Material = M.Metal, Parent = map })
+	local belt = part({ Name = "Conveyor", Size = Vector3.new(length, 0.4, 11), CFrame = CFrame.new(0, 0.8, 0), Color = C(32, 32, 38), Material = M.Fabric, Parent = map })
+	belt:SetAttribute("Length", length)
+	for _, z in { -6.6, 6.6 } do
+		part({ Name = "Rail", Size = Vector3.new(length, 1.4, 1.2), CFrame = CFrame.new(0, 1.4, z), Color = C(255, 200, 40), Material = M.Metal, Parent = map })
+		part({ Name = "RailGlow", Size = Vector3.new(length, 0.25, 1.25), CFrame = CFrame.new(0, 2.15, z), Color = C(255, 240, 150), Material = M.Neon, Parent = map })
+	end
+	-- arches / portails aux deux bouts
+	for i, x in { Config.ConveyorStartX - 6, Config.ConveyorEndX + 6 } do
+		local arch = Instance.new("Model")
+		arch.Name = "Gate"
+		arch.Parent = map
+		for _, z in { -9, 9 } do
+			part({ Name = "Pillar", Size = Vector3.new(4, 20, 4), CFrame = CFrame.new(x, 10, z), Color = C(70, 60, 110), Material = M.Slate, Parent = arch })
+			local orb = part({ Name = "Orb", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.5, CFrame = CFrame.new(x, 21.5, z), Color = C(190, 120, 255), Material = M.Neon, Parent = arch })
+			light(orb, C(190, 120, 255), 20, 2)
+		end
+		part({ Name = "Lintel", Size = Vector3.new(5, 4, 22), CFrame = CFrame.new(x, 19, 0), Color = C(70, 60, 110), Material = M.Slate, Parent = arch })
+		local portal = part({ Name = "Portal", Size = Vector3.new(0.6, 15, 14), CFrame = CFrame.new(x, 8.5, 0), Color = C(150, 80, 255), Material = M.Neon, Transparency = 0.35, CanCollide = false, Parent = arch })
+		local swirl = Instance.new("ParticleEmitter")
+		swirl.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		swirl.Color = ColorSequence.new(C(220, 160, 255), C(120, 220, 255))
+		swirl.Rate = 30
+		swirl.Lifetime = NumberRange.new(1, 2)
+		swirl.Speed = NumberRange.new(2, 4)
+		swirl.SpreadAngle = Vector2.new(180, 180)
+		swirl.Size = NumberSequence.new(0.6)
+		swirl.LightEmission = 1
+		swirl.Parent = portal
+		-- panneau sur la face intérieure (côté joueurs)
+		local sign = part({ Name = "GateSign", Size = Vector3.new(1, 3.2, 20), CFrame = CFrame.new(x + (i == 1 and 3 or -3), 19, 0), Color = C(255, 200, 40), Parent = arch })
+		surfaceText(sign, i == 1 and Enum.NormalId.Right or Enum.NormalId.Left, i == 1 and "BRAINROTS IN" or "LAST CHANCE!", C(40, 20, 0))
+	end
+end
+
+-- ------------------------------------------------------------
+-- Bases = maisons
+-- ------------------------------------------------------------
 local function buildBase(index, center, parent)
 	local cf = CFrame.lookAt(center, Vector3.new(center.X, center.Y, 0))
 	local model = Instance.new("Model")
@@ -83,91 +337,166 @@ local function buildBase(index, center, parent)
 	model.Parent = parent
 
 	local hue = (index - 1) / Config.BaseCount
-	local accent = Color3.fromHSV(hue, 0.6, 0.95)
+	local accent = Color3.fromHSV(hue, 0.65, 1)
+	local wallColor = Color3.fromHSV(hue, 0.25, 0.95)
+	local trim = C(245, 240, 230)
 
-	part({
-		Name = "Floor",
-		Size = Vector3.new(BASE_W, 1, BASE_D),
-		CFrame = cf * CFrame.new(0, 0.5, 0),
-		Color = Color3.fromRGB(235, 235, 240),
-		Material = Enum.Material.Concrete,
-		Parent = model,
-	})
-	-- Murs
-	local wallColor = accent:Lerp(Color3.new(1, 1, 1), 0.35)
+	-- sol en damier
+	part({ Name = "Floor", Size = Vector3.new(BASE_W, 1, BASE_D), CFrame = cf * CFrame.new(0, 0.5, 0), Color = C(240, 238, 232), Material = M.Marble, Parent = model })
+	for i = 0, 9 do
+		if i % 2 == 0 then
+			part({ Name = "Tile", Size = Vector3.new(BASE_W - 2, 0.1, BASE_D / 10), CFrame = cf * CFrame.new(0, 1.02, -BASE_D / 2 + BASE_D / 20 + i * BASE_D / 10), Color = accent:Lerp(Color3.new(1, 1, 1), 0.75), Material = M.Marble, CanCollide = false, Parent = model })
+		end
+	end
+	-- tapis d'entrée
+	part({ Name = "Carpet", Size = Vector3.new(DOOR_W - 2, 0.12, 14), CFrame = cf * CFrame.new(0, 1.06, -BASE_D / 2 + 7), Color = accent:Lerp(Color3.new(0, 0, 0), 0.2), Material = M.Fabric, CanCollide = false, Parent = model })
+
+	-- murs en briques
 	local frontSeg = (BASE_W - DOOR_W) / 2
-	part({ Name = "Wall", Size = Vector3.new(frontSeg, WALL_H, 1), CFrame = cf * CFrame.new(-(DOOR_W / 2 + frontSeg / 2), WALL_H / 2 + 1, -BASE_D / 2), Color = wallColor, Parent = model })
-	part({ Name = "Wall", Size = Vector3.new(frontSeg, WALL_H, 1), CFrame = cf * CFrame.new(DOOR_W / 2 + frontSeg / 2, WALL_H / 2 + 1, -BASE_D / 2), Color = wallColor, Parent = model })
-	part({ Name = "Wall", Size = Vector3.new(1, WALL_H, BASE_D), CFrame = cf * CFrame.new(-BASE_W / 2, WALL_H / 2 + 1, 0), Color = wallColor, Parent = model })
-	part({ Name = "Wall", Size = Vector3.new(1, WALL_H, BASE_D), CFrame = cf * CFrame.new(BASE_W / 2, WALL_H / 2 + 1, 0), Color = wallColor, Parent = model })
-	part({ Name = "Wall", Size = Vector3.new(BASE_W, WALL_H, 1), CFrame = cf * CFrame.new(0, WALL_H / 2 + 1, BASE_D / 2), Color = wallColor, Parent = model })
-	-- Toit (empêche de sauter par-dessus les murs)
-	part({ Name = "Roof", Size = Vector3.new(BASE_W + 2, 1, BASE_D + 2), CFrame = cf * CFrame.new(0, WALL_H + 1.5, 0), Color = accent, Transparency = 0.6, Material = Enum.Material.Glass, Parent = model })
+	local walls = {
+		{ Vector3.new(frontSeg, WALL_H, 1), CFrame.new(-(DOOR_W / 2 + frontSeg / 2), WALL_H / 2 + 1, -BASE_D / 2) },
+		{ Vector3.new(frontSeg, WALL_H, 1), CFrame.new(DOOR_W / 2 + frontSeg / 2, WALL_H / 2 + 1, -BASE_D / 2) },
+		{ Vector3.new(1, WALL_H, BASE_D), CFrame.new(-BASE_W / 2, WALL_H / 2 + 1, 0) },
+		{ Vector3.new(1, WALL_H, BASE_D), CFrame.new(BASE_W / 2, WALL_H / 2 + 1, 0) },
+		{ Vector3.new(BASE_W, WALL_H, 1), CFrame.new(0, WALL_H / 2 + 1, BASE_D / 2) },
+	}
+	for _, w in walls do
+		part({ Name = "Wall", Size = w[1], CFrame = cf * w[2], Color = wallColor, Material = M.Brick, Parent = model })
+		-- plinthe et corniche
+		part({ Name = "Trim", Size = w[1] * Vector3.new(1, 0, 1) + Vector3.new(0.4, 1.2, 0.4), CFrame = cf * w[2] * CFrame.new(0, -WALL_H / 2 + 0.6, 0), Color = trim, Material = M.WoodPlanks, Parent = model })
+		part({ Name = "Trim", Size = w[1] * Vector3.new(1, 0, 1) + Vector3.new(0.6, 1, 0.6), CFrame = cf * w[2] * CFrame.new(0, WALL_H / 2 - 0.5, 0), Color = trim, Material = M.WoodPlanks, Parent = model })
+	end
+	-- piliers d'angle avec lumière
+	for _, px in { -BASE_W / 2, BASE_W / 2 } do
+		for _, pz in { -BASE_D / 2, BASE_D / 2 } do
+			part({ Name = "Pillar", Size = Vector3.new(2.6, WALL_H + 1, 2.6), CFrame = cf * CFrame.new(px, WALL_H / 2 + 1.5, pz), Color = trim, Material = M.Concrete, Parent = model })
+			local cap = part({ Name = "PillarCap", Shape = Enum.PartType.Ball, Size = Vector3.one * 2.4, CFrame = cf * CFrame.new(px, WALL_H + 2.6, pz), Color = accent, Material = M.Neon, Parent = model })
+			light(cap, accent, 16, 1.2)
+		end
+	end
+	-- fenêtres sur les côtés et au fond
+	for _, side in { -1, 1 } do
+		for _, z in { -10, 10 } do
+			part({ Name = "WindowFrame", Size = Vector3.new(1.4, 6.6, 8.6), CFrame = cf * CFrame.new(side * BASE_W / 2, 9, z), Color = trim, Material = M.WoodPlanks, Parent = model })
+			part({ Name = "Window", Size = Vector3.new(1.5, 5.6, 7.6), CFrame = cf * CFrame.new(side * BASE_W / 2, 9, z), Color = C(170, 220, 255), Material = M.Glass, Transparency = 0.35, Parent = model })
+		end
+	end
+	for _, x in { -16, 16 } do
+		part({ Name = "WindowFrame", Size = Vector3.new(10.6, 6.6, 1.4), CFrame = cf * CFrame.new(x, 9, BASE_D / 2), Color = trim, Material = M.WoodPlanks, Parent = model })
+		part({ Name = "Window", Size = Vector3.new(9.6, 5.6, 1.5), CFrame = cf * CFrame.new(x, 9, BASE_D / 2), Color = C(170, 220, 255), Material = M.Glass, Transparency = 0.35, Parent = model })
+	end
+	-- toit en verre avec poutres
+	part({ Name = "Roof", Size = Vector3.new(BASE_W + 2, 0.6, BASE_D + 2), CFrame = cf * CFrame.new(0, WALL_H + 1.3, 0), Color = accent:Lerp(Color3.new(1, 1, 1), 0.5), Transparency = 0.55, Material = M.Glass, Parent = model })
+	for _, x in { -BASE_W / 4, 0, BASE_W / 4 } do
+		part({ Name = "Beam", Size = Vector3.new(1, 1, BASE_D + 2), CFrame = cf * CFrame.new(x, WALL_H + 1.9, 0), Color = trim, Material = M.WoodPlanks, Parent = model })
+	end
 
-	-- Barrière laser (porte)
+	-- porte : encadrement + barrière laser
+	for _, side in { -1, 1 } do
+		part({ Name = "DoorPost", Size = Vector3.new(2, WALL_H + 2, 2), CFrame = cf * CFrame.new(side * (DOOR_W / 2 + 1), WALL_H / 2 + 2, -BASE_D / 2 - 0.4), Color = accent, Material = M.SmoothPlastic, Parent = model })
+	end
 	local barrier = part({
 		Name = "Barrier",
-		Size = Vector3.new(DOOR_W, WALL_H, 0.6),
+		Size = Vector3.new(DOOR_W, WALL_H, 0.4),
 		CFrame = cf * CFrame.new(0, WALL_H / 2 + 1, -BASE_D / 2),
-		Color = Color3.fromRGB(255, 40, 60),
-		Material = Enum.Material.ForceField,
+		Color = C(255, 40, 60),
+		Material = M.ForceField,
 		Transparency = 1,
 		CanCollide = false,
 		CanQuery = false,
 		Parent = model,
 	})
+	local lasers = {}
+	for k = 1, 6 do
+		table.insert(lasers, part({ Name = "Laser", Size = Vector3.new(DOOR_W, 0.25, 0.25), CFrame = cf * CFrame.new(0, 1 + k * 2.4, -BASE_D / 2), Color = C(255, 30, 50), Material = M.Neon, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, Parent = model }))
+	end
 
-	-- Panneau au-dessus de la porte
-	local sign = part({ Name = "Sign", Size = Vector3.new(DOOR_W + 6, 4, 1), CFrame = cf * CFrame.new(0, WALL_H + 3.5, -BASE_D / 2 - 0.2), Color = accent, Parent = model })
-	local signLabel = surfaceText(sign, Enum.NormalId.Front, "Free Base", Color3.new(1, 1, 1))
+	-- enseigne
+	local sign = part({ Name = "Sign", Size = Vector3.new(DOOR_W + 8, 4.5, 1), CFrame = cf * CFrame.new(0, WALL_H + 4.2, -BASE_D / 2 - 0.6), Color = C(35, 30, 45), Parent = model })
+	part({ Name = "SignFrame", Size = Vector3.new(DOOR_W + 9, 5.5, 0.8), CFrame = cf * CFrame.new(0, WALL_H + 4.2, -BASE_D / 2 - 0.2), Color = accent, Material = M.Neon, Parent = model })
+	local signLabel = surfaceText(sign, Enum.NormalId.Front, "Free Base", C(255, 255, 255))
+	local statusPart = part({ Name = "Status", Size = Vector3.new(DOOR_W, 2.4, 0.5), CFrame = cf * CFrame.new(0, WALL_H + 0.3, -BASE_D / 2 - 1), Color = C(25, 25, 32), Parent = model })
+	local statusLabel = surfaceText(statusPart, Enum.NormalId.Front, "OPEN", C(120, 255, 120))
 
-	local statusPart = part({ Name = "Status", Size = Vector3.new(DOOR_W, 2.5, 0.5), CFrame = cf * CFrame.new(0, WALL_H + 0.25, -BASE_D / 2 - 0.8), Color = Color3.fromRGB(30, 30, 40), Parent = model })
-	local statusLabel = surfaceText(statusPart, Enum.NormalId.Front, "OPEN", Color3.fromRGB(120, 255, 120))
-
-	-- Bouton de verrouillage
+	-- bouton de verrouillage
+	part({ Name = "LockStand", Size = Vector3.new(4.4, 2, 4.4), CFrame = cf * CFrame.new(BASE_W / 2 - 6, 2, -BASE_D / 2 + 6), Color = C(60, 60, 70), Material = M.Metal, Parent = model })
 	local lockButton = part({
 		Name = "LockButton",
-		Size = Vector3.new(4, 1, 4),
-		CFrame = cf * CFrame.new(BASE_W / 2 - 6, 1.5, -BASE_D / 2 + 6),
-		Color = Color3.fromRGB(255, 60, 60),
-		Material = Enum.Material.Neon,
+		Size = Vector3.new(3.6, 0.8, 3.6),
+		CFrame = cf * CFrame.new(BASE_W / 2 - 6, 3.4, -BASE_D / 2 + 6),
+		Color = C(255, 50, 60),
+		Material = M.Neon,
 		Parent = model,
 	})
-	surfaceText(lockButton, Enum.NormalId.Top, "LOCK", Color3.new(1, 1, 1))
+	surfaceText(lockButton, Enum.NormalId.Top, "LOCK", C(255, 255, 255))
 
-	-- Plaque de collecte
+	-- plaque de collecte dorée
+	part({ Name = "CollectBorder", Size = Vector3.new(9, 0.5, 9), CFrame = cf * CFrame.new(-(BASE_W / 2 - 7), 1.2, -BASE_D / 2 + 7), Color = C(255, 240, 160), Material = M.Neon, Parent = model })
 	local collectPad = part({
 		Name = "CollectPad",
-		Size = Vector3.new(8, 0.6, 8),
-		CFrame = cf * CFrame.new(-(BASE_W / 2 - 7), 1.3, -BASE_D / 2 + 7),
-		Color = Color3.fromRGB(60, 220, 90),
-		Material = Enum.Material.Neon,
+		Size = Vector3.new(8, 0.7, 8),
+		CFrame = cf * CFrame.new(-(BASE_W / 2 - 7), 1.35, -BASE_D / 2 + 7),
+		Color = C(255, 200, 40),
+		Material = M.Foil,
 		Parent = model,
 	})
-	local collectLabel = surfaceText(collectPad, Enum.NormalId.Top, "COLLECT", Color3.new(1, 1, 1))
+	local collectLabel = surfaceText(collectPad, Enum.NormalId.Top, "COLLECT", C(60, 30, 0))
+	local coins = Instance.new("ParticleEmitter")
+	coins.Name = "Coins"
+	coins.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	coins.Color = ColorSequence.new(C(255, 220, 60))
+	coins.Rate = 0
+	coins.Lifetime = NumberRange.new(0.6, 1)
+	coins.Speed = NumberRange.new(8, 14)
+	coins.SpreadAngle = Vector2.new(30, 30)
+	coins.Acceleration = Vector3.new(0, -30, 0)
+	coins.Size = NumberSequence.new(0.6)
+	coins.LightEmission = 1
+	coins.EmissionDirection = Enum.NormalId.Top
+	coins.Parent = collectPad
 
-	-- Emplacements (5 colonnes x 4 rangées = 20)
+	-- plantes dans les coins intérieurs
+	for _, px in { -BASE_W / 2 + 3, BASE_W / 2 - 3 } do
+		local pz = BASE_D / 2 - 3
+		part({ Name = "Pot", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2.4, 3, 3), CFrame = cf * CFrame.new(px, 2.2, pz) * UP, Color = C(190, 100, 60), Material = M.Concrete, Parent = model })
+		part({ Name = "Plant", Shape = Enum.PartType.Ball, Size = Vector3.one * 4, CFrame = cf * CFrame.new(px, 5, pz), Color = C(70, 170, 80), Material = M.Grass, CanCollide = false, Parent = model })
+	end
+
+	-- piédestaux (5 colonnes x 4 rangées = 20)
 	local slots = {}
 	local i = 0
 	for row = 0, 3 do
 		for col = -2, 2 do
 			i += 1
-			local padCF = cf * CFrame.new(col * 10, 1.2, -4 + row * 8.5)
+			local padCF = cf * CFrame.new(col * 10, 1.6, -3 + row * 8.5)
 			local pad = part({
 				Name = "Slot" .. i,
-				Size = Vector3.new(7, 0.4, 7),
-				CFrame = padCF,
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(1.2, 6.4, 6.4),
+				CFrame = padCF * UP,
+				Color = C(235, 235, 240),
+				Material = M.Marble,
+				Transparency = 1,
+				CanCollide = false,
+				Parent = model,
+			})
+			local ring = part({
+				Name = "Ring" .. i,
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.3, 6.9, 6.9),
+				CFrame = padCF * CFrame.new(0, 0.6, 0) * UP,
 				Color = accent,
-				Material = Enum.Material.SmoothPlastic,
+				Material = M.Neon,
 				Transparency = 1,
 				CanCollide = false,
 				Parent = model,
 			})
 			local bb = Instance.new("BillboardGui")
 			bb.Name = "Stored"
-			bb.Size = UDim2.new(0, 120, 0, 30)
-			bb.StudsOffset = Vector3.new(0, 1.5, 0)
+			bb.Size = UDim2.new(0, 130, 0, 32)
+			bb.StudsOffset = Vector3.new(0, 1.6, 0)
 			bb.MaxDistance = 45
+			bb.LightInfluence = 0
 			bb.Enabled = false
 			bb.Parent = pad
 			local l = Instance.new("TextLabel")
@@ -176,11 +505,11 @@ local function buildBase(index, center, parent)
 			l.BackgroundTransparency = 1
 			l.Font = Enum.Font.FredokaOne
 			l.TextScaled = true
-			l.TextColor3 = Color3.fromRGB(120, 255, 120)
+			l.TextColor3 = C(120, 255, 120)
 			l.TextStrokeTransparency = 0
 			l.Text = "$0"
 			l.Parent = bb
-			slots[i] = { Index = i, Pad = pad, CFrame = padCF * CFrame.new(0, 0.2, 0), Label = l, Billboard = bb, Model = nil, Data = nil, Stored = 0 }
+			slots[i] = { Index = i, Pad = pad, Ring = ring, Accent = accent, CFrame = padCF * CFrame.new(0, 0.75, 0), Label = l, Billboard = bb, Model = nil, Data = nil, Stored = 0 }
 		end
 	end
 
@@ -188,7 +517,9 @@ local function buildBase(index, center, parent)
 		Index = index,
 		Model = model,
 		CFrame = cf,
+		Accent = accent,
 		Barrier = barrier,
+		Lasers = lasers,
 		LockButton = lockButton,
 		CollectPad = collectPad,
 		CollectLabel = collectLabel,
@@ -207,37 +538,34 @@ end
 
 function World.Build()
 	setupLighting()
+	buildTerrain()
 
 	local map = Instance.new("Folder")
 	map.Name = "Map"
 	map.Parent = workspace
 
-	part({ Name = "Ground", Size = Vector3.new(520, 2, 360), CFrame = CFrame.new(0, -1, 0), Color = Color3.fromRGB(90, 190, 90), Material = Enum.Material.Grass, Parent = map })
+	buildConveyor(map)
+	buildDecor(map)
 
-	-- Tapis roulant
-	local length = Config.ConveyorEndX - Config.ConveyorStartX + 20
-	part({ Name = "Conveyor", Size = Vector3.new(length, 1, 12), CFrame = CFrame.new(0, 0.5, 0), Color = Color3.fromRGB(40, 40, 50), Material = Enum.Material.DiamondPlate, Parent = map })
-	for _, z in { -6.5, 6.5 } do
-		part({ Name = "Rail", Size = Vector3.new(length, 1.5, 1), CFrame = CFrame.new(0, 1.25, z), Color = Color3.fromRGB(255, 200, 0), Material = Enum.Material.Neon, Parent = map })
-	end
-	-- Portails d'entrée / sortie
-	for _, x in { Config.ConveyorStartX - 5, Config.ConveyorEndX + 5 } do
-		part({ Name = "Portal", Size = Vector3.new(2, 14, 16), CFrame = CFrame.new(x, 7, 0), Color = Color3.fromRGB(150, 80, 255), Material = Enum.Material.Neon, Transparency = 0.3, CanCollide = false, Parent = map })
-	end
-
-	-- Spawn central
+	-- spawn
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
 	spawn.Anchored = true
 	spawn.Neutral = true
 	spawn.Duration = 0
-	spawn.Size = Vector3.new(12, 1, 12)
-	spawn.CFrame = CFrame.new(0, 0.5, 20)
-	spawn.Color = Color3.fromRGB(255, 255, 255)
-	spawn.Material = Enum.Material.SmoothPlastic
+	spawn.Size = Vector3.new(10, 0.6, 10)
+	spawn.CFrame = CFrame.new(0, 0.3, 18)
+	spawn.Color = C(240, 240, 245)
+	spawn.Material = M.Marble
 	spawn.Parent = map
+	for _, d in spawn:GetChildren() do
+		if d:IsA("Decal") then
+			d:Destroy()
+		end
+	end
+	part({ Name = "SpawnRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 14, 14), CFrame = CFrame.new(0, 0.1, 18) * UP, Color = C(255, 200, 40), Material = M.Neon, CanCollide = false, Parent = map })
 
-	-- Bases
+	-- bases
 	local basesFolder = Instance.new("Folder")
 	basesFolder.Name = "Bases"
 	basesFolder.Parent = workspace
@@ -254,20 +582,25 @@ function World.Build()
 		end
 	end
 
-	-- Tableau du classement
-	local board = part({ Name = "Leaderboard", Size = Vector3.new(20, 26, 1), CFrame = CFrame.new(0, 14, 31), Color = Color3.fromRGB(25, 25, 35), Parent = map })
+	-- tableau du classement
+	local board = part({ Name = "Leaderboard", Size = Vector3.new(20, 24, 1), CFrame = CFrame.new(0, 14, 31), Color = C(25, 22, 35), Parent = map })
+	part({ Name = "BoardFrame", Size = Vector3.new(21.5, 25.5, 0.8), CFrame = CFrame.new(0, 14, 31.3), Color = C(255, 200, 40), Material = M.Neon, Parent = map })
+	for _, x in { -9, 9 } do
+		part({ Name = "BoardLeg", Size = Vector3.new(1.4, 3, 1.4), CFrame = CFrame.new(x, 1.5, 31.3), Color = C(40, 40, 45), Material = M.Metal, Parent = map })
+	end
 	local sg = Instance.new("SurfaceGui")
 	sg.Name = "BoardGui"
 	sg.Face = Enum.NormalId.Front
 	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	sg.PixelsPerStud = 25
+	sg.LightInfluence = 0
 	sg.Parent = board
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.new(1, 0, 0.1, 0)
 	title.BackgroundTransparency = 1
 	title.Font = Enum.Font.FredokaOne
 	title.TextScaled = true
-	title.TextColor3 = Color3.fromRGB(255, 215, 0)
+	title.TextColor3 = C(255, 215, 0)
 	title.Text = "TOP EARNERS"
 	title.Parent = sg
 	local list = Instance.new("Frame")

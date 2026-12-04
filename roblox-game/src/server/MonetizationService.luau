@@ -73,17 +73,17 @@ end
 handlers.LuckyGoober = function(player)
 	if not S.Base.FreeSlot(player) then
 		-- pas de place : on donne quand même la valeur en cash
-		local id, mut = S.Event.Roll(4)
+		local id, mut = S.Event.Roll(3)
 		local Factory = require(script.Parent.GooberFactory)
 		S.Progress.AddCash(player, Factory.GetPrice(id, mut))
 		S.Notify(player, "Base full - got its value in cash instead!", Color3.fromRGB(255, 230, 90))
 		return true
 	end
-	local id, mut = S.Event.Roll(4) -- Epic minimum
+	local id, mut = S.Event.Roll(3) -- Epic minimum
 	S.Base.AddGoober(player, { Id = id, Mut = mut })
 	local Goobers = require(Shared.Goobers)
 	local def = Goobers.ById[id]
-	S.NotifyAll(player.DisplayName .. " opened a Lucky Goober: " .. (mut ~= "Normal" and (mut .. " ") or "") .. def.Name .. " (" .. def.Rarity .. ")!", Config.RarityByName[def.Rarity].Color)
+	S.NotifyAll(player.DisplayName .. " opened a Lucky Brainrot: " .. (mut ~= "Normal" and (mut .. " ") or "") .. def.Name .. " (" .. def.Rarity .. ")!", Config.RarityByName[def.Rarity].Color)
 	return true
 end
 

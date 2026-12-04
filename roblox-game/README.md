@@ -8,7 +8,7 @@ Toute la map, les créatures et l'interface sont générées **par le code** : a
 
 ## 🎮 Le concept (en 10 secondes)
 
-1. Des **Goobers** (créatures rigolotes, 7 raretés de *Common* à *Secret*) défilent sur un **tapis roulant**.
+1. Des **Brainrots** (créatures absurdes originales, 8 raretés de *Common* à *OG*) défilent sur un **tapis roulant**.
 2. Tu les **achètes** → ils vont dans **ta base** et te rapportent **$/seconde**.
 3. Tu peux **VOLER** les Goobers des autres (maintenir E), puis courir jusqu'à ta base avec le Goober sur la tête.
 4. Le propriétaire peut te **GIFLER** (outil *Slap*) pour récupérer son Goober.
@@ -70,6 +70,37 @@ Commande admin : `/event snow` (lance une tempête de neige).
 
 ---
 
+## ✨ Mise à jour « HYPE » (décors, Brainrots, raretés folles)
+
+**Décors refaits** : herbe et pavés en Terrain, étangs, ~70 arbres, buissons fleuris, lampadaires, fontaine,
+nuages, éclairage *Future* + bloom + rayons du soleil. Les bases sont de vraies maisons : sol en marbre à damier,
+murs en briques, piliers néon, toit en verre, lasers rouges quand la base est verrouillée, socles lumineux
+(couleur = rareté), pièces d'or qui jaillissent quand tu encaisses.
+
+**20 Brainrots originaux** (modèles construits par le code, avec chapeaux, lunettes, ailes, hélices…) :
+
+| Rareté | Chance (sans boost) | Effets |
+|---|---|---|
+| Common / Rare / Epic | très fréquent → 1 sur ~16 | — / étincelles |
+| Legendary | ~1 sur 64 | lumière |
+| Mythic | ~1 sur 280 | lumière + annonce |
+| Brainrot God | ~1 sur 1 750 | pilier de lumière, aura arc-en-ciel, **gros écran HYPE** |
+| Secret | ~1 sur 12 000 | aura noire/rouge, **annonce MONDIALE** (tous les serveurs) |
+| **OG** | **~1 sur 1 000 000** | aura dorée, écran qui tremble, **annonce MONDIALE** |
+
+**Mutations** : Gold x2, Diamond x4, Frozen x3 (Noël), Lava x6 (pendant *Lava Rain*), Rainbow x10, Galaxy x15 (pendant *Galaxy Night*).
+
+**Météos** (toutes les ~10 min) : *Lava Rain*, *Galaxy Night*, *Snowstorm* (Noël) → ciel, particules et mutations spéciales.
+
+**ADMIN ABUSE** chaque **samedi à 17h UTC** (18h en France l'hiver) pendant 30 min : chance x10, argent x2,
+Secret/OG x25, tapis plus rapide, météos en boucle. C'est LE rendez-vous à annoncer sur TikTok/Discord.
+
+**Animations** : Brainrots qui se dandinent sur le tapis, qui flottent et tournent sur leur socle, bandes du tapis
+qui défilent, écran « HYPE » (zoom + flash + caméra qui tremble) pour les raretés folles.
+
+**Tes propres modèles** : mets un Model nommé comme l'id (ex. `gooberissimo`) dans
+`ReplicatedStorage > GooberModels` et il remplace le modèle généré.
+
 ## 🛠️ Installation (15 minutes)
 
 ### Option A — avec Rojo (recommandé)
@@ -111,7 +142,18 @@ Crée cette structure dans Studio, avec le contenu des fichiers :
 3. Tant qu'un ID vaut `0`, le bouton affiche « Coming soon ».
 
 ### Commandes admin (créateur du jeu, dans le chat)
-`/event luck` · `/event cash` · `/event snow` · `/cash 1000000`
+Dans Studio toutes les commandes marchent pour toi. Tape-les avec `!` (ou `/`) :
+
+- `!abuse` (ou `!abuse 120` pour 2 min) → lance l'ADMIN ABUSE
+- `!event luck` · `!event cash` · `!event lava` · `!event galaxy` · `!event snow`
+- `!give gooberissimo Galaxy` → te donne un Brainrot (id + mutation : Normal, Gold, Diamond, Frozen, Lava, Rainbow, Galaxy)
+- `!cash 1000000` → de l'argent pour tester
+
+Ids : bananito, tazzone, ciabattino, pomodorino, polpo, gattostiera, frigorifero, ranaravioli, pinguinopiano,
+cactusso, elicotterino, muccavolante, lampadina, dinodisco, astrolasagna, vulcano, respaghettone, fantasmino,
+robottone, gooberissimo (+ ceux de Noël : snowgoob, gingergus, elfiejingles, rudolfo, presentmimic, santagoober, goldenreindeer).
+
+Pour être admin en ligne, ajoute ton UserId dans `Config.Admins`.
 
 ---
 

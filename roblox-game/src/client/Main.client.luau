@@ -84,6 +84,8 @@ local multLabel = text({ Size = UDim2.new(0.4, -8, 0.35, 0), Position = UDim2.ne
 
 local eventBanner = text({ Size = UDim2.new(0, 420, 0, 34), Position = UDim2.new(0.5, 0, 0, 104), AnchorPoint = Vector2.new(0.5, 0), Text = "", TextColor3 = Color3.fromRGB(255, 215, 0), Visible = false, Parent = gui })
 
+local abuseLabel = text({ Size = UDim2.new(0, 360, 0, 24), Position = UDim2.new(0.5, 0, 0, 140), AnchorPoint = Vector2.new(0.5, 0), Text = "", TextColor3 = Color3.fromRGB(255, 120, 120), Parent = gui })
+
 local carryLabel = text({ Size = UDim2.new(0, 500, 0, 44), Position = UDim2.new(0.5, 0, 0.72, 0), AnchorPoint = Vector2.new(0.5, 0.5), Text = "RUN TO YOUR BASE!", TextColor3 = Color3.fromRGB(255, 80, 80), Visible = false, Parent = gui })
 
 -- ------------------------------------------------------------
@@ -295,7 +297,7 @@ Remotes.State.OnClientEvent:Connect(function(s)
 	multLabel.Text = "x" .. (math.floor(s.Mult * 100) / 100) .. (s.Friends > 0 and ("  (" .. s.Friends .. " friends)") or "")
 	local pct = math.clamp(s.Cash / math.max(s.RebirthCost, 1), 0, 1)
 	rebirthInfo.Text = string.format(
-		"Rebirths: %d\nCost: %s  (%d%%)\nReward: +%d%% cash forever\n+%d goober slot\nResets your cash & goobers",
+		"Rebirths: %d\nCost: %s  (%d%%)\nReward: +%d%% cash forever\n+%d brainrot slot\nResets your cash & brainrots",
 		s.Rebirths,
 		Util.Money(s.RebirthCost),
 		math.floor(pct * 100),
@@ -338,9 +340,26 @@ RunService.RenderStepped:Connect(function(dt)
 	if now < cashEnd then
 		table.insert(parts, "CASH x" .. (workspace:GetAttribute("CashMult") or 1) .. " " .. Util.Time(cashEnd - now))
 	end
-	local snowEnd = workspace:GetAttribute("SnowstormEndsAt") or 0
-	if now < snowEnd then
-		table.insert(parts, "SNOWSTORM " .. Util.Time(snowEnd - now))
+	local weatherEnd = workspace:GetAttribute("WeatherEndsAt") or 0
+	local weather = Config.Weathers[workspace:GetAttribute("Weather") or ""]
+	if now < weatherEnd and weather then
+		table.insert(parts, weather.Title .. " " .. Util.Time(weatherEnd - now))
+	end
+	local abuseEnd = workspace:GetAttribute("AdminAbuseEndsAt") or 0
+	if now < abuseEnd then
+		table.insert(parts, 1, "ADMIN ABUSE " .. Util.Time(abuseEnd - now))
+	end
+	local nextAbuse = workspace:GetAttribute("NextAbuseAt") or 0
+	if now < abuseEnd then
+		abuseLabel.Text = "ADMIN ABUSE IS LIVE!"
+		abuseLabel.TextColor3 = Color3.fromHSV((os.clock() * 0.6) % 1, 0.8, 1)
+	elseif nextAbuse > now then
+		local left = nextAbuse - now
+		local days = math.floor(left / 86400)
+		abuseLabel.Text = "Admin Abuse in " .. (days > 0 and (days .. "d ") or "") .. Util.Time(left % 86400)
+		abuseLabel.TextColor3 = Color3.fromRGB(255, 120, 120)
+	else
+		abuseLabel.Text = ""
 	end
 	if #parts > 0 then
 		eventBanner.Text = table.concat(parts, "  |  ")
@@ -464,3 +483,205 @@ if CHRISTMAS then
 		toast("MERRY GOOBMAS! Catch falling GIFTS & open the ADVENT calendar!", Color3.fromRGB(255, 90, 90))
 	end)
 end
+
+-- ============================================================
+--  HYPE : grosses annonces au centre de l'écran
+-- ============================================================
+local hypeHolder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 50, Parent = gui })
+local flash = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, ZIndex = 49, Parent = gui })
+local hypeQueue = {}
+local hypeBusy = false
+
+local function shakeCamera(strength, duration)
+	local cam = workspace.CurrentCamera
+	local t0 = os.clock()
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		local e = os.clock() - t0
+		if e > duration then
+			conn:Disconnect()
+			return
+		end
+		local k = strength * (1 - e / duration)
+		cam.CFrame = cam.CFrame * CFrame.Angles(math.rad(math.random(-10, 10) / 10 * k), math.rad(math.random(-10, 10) / 10 * k), 0)
+	end)
+end
+
+local function playHype(msg, color, level)
+	hypeBusy = true
+	color = color or Color3.new(1, 1, 1)
+	local label = text({
+		Size = UDim2.new(0.8, 0, 0, level >= 3 and 150 or (level == 2 and 110 or 70)),
+		Position = UDim2.new(0.5, 0, 0.3, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Text = msg,
+		TextColor3 = color,
+		TextStrokeTransparency = 0,
+		ZIndex = 51,
+		Parent = hypeHolder,
+	})
+	local scale = new("UIScale", { Scale = 0.2, Parent = label })
+	if level >= 2 then
+		local g = new("UIGradient", { Parent = label })
+		local keys = {}
+		local cols = level >= 3 and Config.Gradients.OG or Config.Gradients.Rainbow
+		for i, c in cols do
+			table.insert(keys, ColorSequenceKeypoint.new((i - 1) / (#cols - 1), c))
+		end
+		g.Color = ColorSequence.new(keys)
+		CollectionService:AddTag(g, "AnimatedGradient")
+		flash.BackgroundColor3 = color
+		flash.BackgroundTransparency = level >= 3 and 0.2 or 0.55
+		TweenService:Create(flash, TweenInfo.new(0.8), { BackgroundTransparency = 1 }):Play()
+		shakeCamera(level >= 3 and 2.2 or 1, level >= 3 and 1.2 or 0.6)
+	end
+	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	local t0 = os.clock()
+	local hold = level >= 3 and 4 or (level == 2 and 3 or 2)
+	while os.clock() - t0 < hold do
+		label.Rotation = math.sin(os.clock() * 6) * (level >= 2 and 4 or 2)
+		task.wait()
+	end
+	local tw = TweenService:Create(label, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 })
+	tw:Play()
+	tw.Completed:Wait()
+	label:Destroy()
+	hypeBusy = false
+end
+
+Remotes.Hype.OnClientEvent:Connect(function(msg, color, level)
+	table.insert(hypeQueue, { msg, color, level or 1 })
+	if #hypeQueue > 4 then
+		table.remove(hypeQueue, 1)
+	end
+	if not hypeBusy then
+		task.spawn(function()
+			while #hypeQueue > 0 do
+				local h = table.remove(hypeQueue, 1)
+				playHype(h[1], h[2], h[3])
+			end
+		end)
+	end
+end)
+
+-- ============================================================
+--  ANIMATIONS : dégradés, galaxie, brainrots qui bougent, tapis
+-- ============================================================
+local basePivots = {}
+local function trackModel(m)
+	if m:IsA("Model") then
+		basePivots[m] = nil
+	end
+end
+CollectionService:GetInstanceRemovedSignal("GooberModel"):Connect(trackModel)
+
+-- bandes du tapis roulant (100% côté client)
+local belt = workspace:WaitForChild("Map", 30) and workspace.Map:WaitForChild("Conveyor", 30)
+local stripes = {}
+local beltLength = belt and (belt:GetAttribute("Length") or belt.Size.X) or 0
+if belt then
+	local folder = new("Folder", { Name = "BeltStripes", Parent = workspace.CurrentCamera })
+	for i = 0, math.floor(beltLength / 6) - 1 do
+		stripes[i + 1] = new("Part", {
+			Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+			Size = Vector3.new(1.2, 0.05, 10.6),
+			Color = Color3.fromRGB(70, 70, 80),
+			Material = Enum.Material.SmoothPlastic,
+			Parent = folder,
+		})
+	end
+end
+
+local galaxyColors = { Color3.fromRGB(90, 40, 200), Color3.fromRGB(200, 60, 255), Color3.fromRGB(40, 120, 255) }
+local animT = 0
+RunService.RenderStepped:Connect(function(dt)
+	animT += dt
+	-- dégradés de rareté qui défilent
+	for _, g in CollectionService:GetTagged("AnimatedGradient") do
+		g.Offset = Vector2.new(math.sin(animT * 1.5) * 0.5, 0)
+	end
+	-- galaxie
+	local k = (math.sin(animT * 1.2) + 1) / 2
+	local gc = galaxyColors[1]:Lerp(galaxyColors[2], k):Lerp(galaxyColors[3], (math.sin(animT * 0.7) + 1) / 4)
+	for _, p in CollectionService:GetTagged("GalaxyGoober") do
+		p.Color = gc
+	end
+	-- tapis qui défile
+	if belt then
+		local speed = Config.ConveyorSpeed
+		local startX = belt.Position.X - beltLength / 2
+		for i, s in stripes do
+			local x = ((i - 1) * 6 + animT * speed) % beltLength
+			s.CFrame = CFrame.new(startX + x, belt.Position.Y + belt.Size.Y / 2 + 0.03, belt.Position.Z)
+		end
+	end
+	-- brainrots posés dans les bases : respiration / petit sautillement
+	local cam = workspace.CurrentCamera
+	for _, m in CollectionService:GetTagged("GooberModel") do
+		local root = m.PrimaryPart
+		if root and root.Anchored and m:GetAttribute("Placed") then
+			local pivot = basePivots[m]
+			if not pivot then
+				pivot = m:GetPivot()
+				basePivots[m] = pivot
+			end
+			if (pivot.Position - cam.CFrame.Position).Magnitude < 140 then
+				local phase = (pivot.Position.X + pivot.Position.Z) * 0.3
+				local bob = math.abs(math.sin(animT * 2.5 + phase)) * 0.35
+				m:PivotTo(pivot * CFrame.new(0, bob, 0) * CFrame.Angles(0, math.sin(animT * 1.3 + phase) * 0.25, 0))
+			end
+		elseif basePivots[m] then
+			basePivots[m] = nil
+		end
+	end
+end)
+
+-- ============================================================
+--  MÉTÉO : ambiance visuelle (locale)
+-- ============================================================
+local Lighting = game:GetService("Lighting")
+local baseClock = Lighting.ClockTime
+local grade = new("ColorCorrectionEffect", { Name = "WeatherGrade", Parent = Lighting })
+local weatherPart = new("Part", { Name = "WeatherEmitter", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(180, 1, 180), Parent = workspace.CurrentCamera })
+local weatherFx = new("ParticleEmitter", {
+	Texture = "rbxasset://textures/particles/sparkles_main.dds",
+	Rate = 0,
+	Lifetime = NumberRange.new(5, 8),
+	Speed = NumberRange.new(10, 16),
+	EmissionDirection = Enum.NormalId.Bottom,
+	SpreadAngle = Vector2.new(10, 10),
+	Size = NumberSequence.new(0.6),
+	LightEmission = 1,
+	Parent = weatherPart,
+})
+local currentWeather = nil
+RunService.RenderStepped:Connect(function()
+	local cam = workspace.CurrentCamera
+	weatherPart.CFrame = CFrame.new(cam.CFrame.Position + Vector3.new(0, 50, 0))
+	local now = workspace:GetServerTimeNow()
+	local w = now < (workspace:GetAttribute("WeatherEndsAt") or 0) and (workspace:GetAttribute("Weather") or "") or ""
+	if w == currentWeather then
+		return
+	end
+	currentWeather = w
+	local goal
+	if w == "LavaRain" then
+		weatherFx.Rate = 120
+		weatherFx.Color = ColorSequence.new(Color3.fromRGB(255, 140, 30), Color3.fromRGB(255, 40, 0))
+		goal = { TintColor = Color3.fromRGB(255, 205, 180), Saturation = 0.2, Contrast = 0.1 }
+		TweenService:Create(Lighting, TweenInfo.new(3), { ClockTime = 18.2 }):Play()
+	elseif w == "GalaxyNight" then
+		weatherFx.Rate = 90
+		weatherFx.Color = ColorSequence.new(Color3.fromRGB(200, 150, 255), Color3.fromRGB(120, 220, 255))
+		goal = { TintColor = Color3.fromRGB(210, 190, 255), Saturation = 0.3, Contrast = 0.15 }
+		TweenService:Create(Lighting, TweenInfo.new(3), { ClockTime = 0.5 }):Play()
+	elseif w == "Snowstorm" then
+		weatherFx.Rate = 0 -- la neige de Noël s'en charge
+		goal = { TintColor = Color3.fromRGB(225, 235, 255), Saturation = -0.1, Contrast = 0 }
+	else
+		weatherFx.Rate = 0
+		goal = { TintColor = Color3.new(1, 1, 1), Saturation = 0, Contrast = 0 }
+		TweenService:Create(Lighting, TweenInfo.new(3), { ClockTime = baseClock }):Play()
+	end
+	TweenService:Create(grade, TweenInfo.new(3), goal):Play()
+end)

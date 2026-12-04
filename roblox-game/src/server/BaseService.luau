@@ -77,8 +77,21 @@ function BaseService.RefreshSlots(player)
 	end
 	local count = BaseService.SlotCount(player)
 	for i, slot in base.Slots do
-		slot.Pad.Transparency = i <= count and 0 or 1
-		slot.Pad.CanCollide = i <= count
+		local unlocked = i <= count
+		slot.Pad.Transparency = unlocked and 0 or 1
+		slot.Pad.CanCollide = unlocked
+		slot.Ring.Transparency = unlocked and 0 or 1
+	end
+end
+
+local function setRing(slot, data)
+	if data then
+		local def = Goobers.ById[data.Id]
+		local rarity = Config.RarityByName[def.Rarity]
+		local grad = Config.Gradients[rarity.Gradient or ""]
+		slot.Ring.Color = grad and grad[1] or rarity.Color
+	else
+		slot.Ring.Color = slot.Accent
 	end
 end
 
@@ -126,6 +139,8 @@ function BaseService.PlaceInSlot(base, slotIndex, data)
 	slot.Data = { Id = data.Id, Mut = data.Mut }
 	slot.Stored = slot.Stored or 0
 	slot.Billboard.Enabled = true
+	setRing(slot, slot.Data)
+	model:SetAttribute("Placed", true)
 	return model
 end
 
@@ -148,6 +163,10 @@ function BaseService.TakeFromSlot(base, slotIndex)
 	end
 	slot.Data, slot.Model, slot.Stored = nil, nil, 0
 	slot.Billboard.Enabled = false
+	setRing(slot, nil)
+	if model then
+		model:SetAttribute("Placed", false)
+	end
 	if model then
 		for _, d in model:GetDescendants() do
 			if d:IsA("ProximityPrompt") then
@@ -227,6 +246,10 @@ function BaseService.CollectAll(player, silent)
 	end
 	if total > 0 then
 		S.Progress.AddCash(player, total)
+		local coins = base.CollectPad:FindFirstChild("Coins")
+		if coins and not silent then
+			coins:Emit(math.clamp(math.floor(math.log10(total + 1) * 6), 8, 60))
+		end
 		if not silent then
 			S.Notify(player, "+" .. Util.Money(total) .. " collected!", Color3.fromRGB(110, 255, 110))
 		end
@@ -297,6 +320,7 @@ function BaseService.Release(player)
 	for _, slot in base.Slots do
 		slot.Pad.Transparency = 1
 		slot.Pad.CanCollide = false
+		slot.Ring.Transparency = 1
 	end
 end
 
@@ -352,8 +376,11 @@ function BaseService.Start()
 			for _, base in bases do
 				local lockedUntil = base.Model:GetAttribute("LockedUntil") or 0
 				local locked = base.Owner ~= nil and t < lockedUntil
-				base.Barrier.Transparency = locked and 0.35 or 1
+				base.Barrier.Transparency = locked and 0.7 or 1
 				base.Barrier.CanCollide = locked
+				for _, laser in base.Lasers do
+					laser.Transparency = locked and 0 or 1
+				end
 				if not base.Owner then
 					base.StatusLabel.Text = ""
 				elseif locked then

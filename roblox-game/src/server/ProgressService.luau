@@ -110,7 +110,7 @@ local function rebirth(player)
 		return false, "Data not loaded"
 	end
 	if S.Steal.IsCarrying(player) then
-		return false, "Drop your goober first"
+		return false, "Drop your brainrot first"
 	end
 	local cost = Config.RebirthCost(data.Rebirths)
 	if data.Cash < cost then

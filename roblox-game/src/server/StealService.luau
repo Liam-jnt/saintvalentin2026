@@ -79,7 +79,7 @@ function StealService.TrySteal(thief, base, slotIndex)
 		return
 	end
 	if carrying[thief] then
-		S.Notify(thief, "You can only carry one goober!", Color3.fromRGB(255, 120, 120))
+		S.Notify(thief, "You can only carry one brainrot!", Color3.fromRGB(255, 120, 120))
 		return
 	end
 	if S.Base.IsLocked(base) then
@@ -151,7 +151,7 @@ end
 local function makeSlapTool()
 	local tool = Instance.new("Tool")
 	tool.Name = "Slap"
-	tool.ToolTip = "Slap thieves to get your goober back!"
+	tool.ToolTip = "Slap thieves to get your brainrot back!"
 	tool.CanBeDropped = false
 	tool.Grip = CFrame.new(0, -1, 0)
 	local handle = Instance.new("Part")
@@ -192,8 +192,8 @@ local function onSlap(player)
 					dir = dir.Magnitude > 0 and dir.Unit or hrp.CFrame.LookVector
 					S.Remotes.Knockback:FireClient(other, dir * Config.SlapForce + Vector3.new(0, 45, 0))
 					if carrying[other] then
-						StealService.Drop(other, player.DisplayName .. " slapped you! Goober lost!")
-						S.Notify(player, "SLAPPED! You saved the goober!", Color3.fromRGB(110, 255, 110))
+						StealService.Drop(other, player.DisplayName .. " slapped you! Brainrot lost!")
+						S.Notify(player, "SLAPPED! You saved the brainrot!", Color3.fromRGB(110, 255, 110))
 					end
 				end
 			end
@@ -212,7 +212,7 @@ function StealService.Start()
 		end
 		setSpeed(player)
 		hum.Died:Connect(function()
-			StealService.Drop(player, "You died and dropped the goober!")
+			StealService.Drop(player, "You died and dropped the brainrot!")
 		end)
 		char.ChildAdded:Connect(function(child)
 			if child:IsA("Tool") and child.Name == "Slap" and not child:GetAttribute("Hooked") then
