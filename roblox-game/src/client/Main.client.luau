@@ -1,0 +1,351 @@
+--!nocheck
+-- ============================================================
+--  GOOBER GRAB - Client : HUD, boutique, notifications, effets
+-- ============================================================
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local SocialService = game:GetService("SocialService")
+
+local player = Players.LocalPlayer
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Util = require(Shared.Util)
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local state = { Cash = 0, PerSec = 0, Mult = 1, Rebirths = 0, RebirthCost = 0, Slots = 8, Friends = 0, DailyAvailable = false, DailyStreak = 1, DailyWait = 0 }
+
+-- ------------------------------------------------------------
+-- Helpers UI
+-- ------------------------------------------------------------
+local function new(class, props, children)
+	local inst = Instance.new(class)
+	for k, v in props or {} do
+		if k ~= "Parent" then
+			inst[k] = v
+		end
+	end
+	for _, c in children or {} do
+		c.Parent = inst
+	end
+	if props and props.Parent then
+		inst.Parent = props.Parent
+	end
+	return inst
+end
+
+local function corner(r)
+	return new("UICorner", { CornerRadius = UDim.new(0, r or 12) })
+end
+
+local function stroke(color, thickness)
+	return new("UIStroke", { Color = color or Color3.new(0, 0, 0), Thickness = thickness or 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+end
+
+local function text(props)
+	props.BackgroundTransparency = props.BackgroundTransparency or 1
+	props.Font = props.Font or Enum.Font.FredokaOne
+	props.TextScaled = true
+	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
+	props.TextStrokeTransparency = props.TextStrokeTransparency or 0
+	return new("TextLabel", props)
+end
+
+local function button(props, onClick)
+	props.Font = Enum.Font.FredokaOne
+	props.TextScaled = true
+	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
+	props.TextStrokeTransparency = 0
+	props.AutoButtonColor = true
+	local b = new("TextButton", props, { corner(12), stroke(Color3.new(0, 0, 0), 3), new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }) })
+	b.MouseButton1Click:Connect(function()
+		local s = b.Size
+		TweenService:Create(b, TweenInfo.new(0.06), { Size = UDim2.new(s.X.Scale * 0.92, s.X.Offset * 0.92, s.Y.Scale * 0.92, s.Y.Offset * 0.92) }):Play()
+		task.delay(0.07, function()
+			TweenService:Create(b, TweenInfo.new(0.1, Enum.EasingStyle.Back), { Size = s }):Play()
+		end)
+		onClick()
+	end)
+	return b
+end
+
+local gui = new("ScreenGui", { Name = "GooberHUD", ResetOnSpawn = false, IgnoreGuiInset = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = player:WaitForChild("PlayerGui") })
+
+-- ------------------------------------------------------------
+-- Barre du haut : argent
+-- ------------------------------------------------------------
+local top = new("Frame", { Size = UDim2.new(0, 340, 0, 90), Position = UDim2.new(0.5, 0, 0, 8), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(30, 30, 45), BackgroundTransparency = 0.15, Parent = gui }, { corner(16), stroke(Color3.fromRGB(255, 215, 0), 3) })
+local cashLabel = text({ Size = UDim2.new(1, -16, 0.55, 0), Position = UDim2.new(0, 8, 0, 4), Text = "$0", TextColor3 = Color3.fromRGB(120, 255, 120), Parent = top })
+local perSecLabel = text({ Size = UDim2.new(0.6, -8, 0.35, 0), Position = UDim2.new(0, 8, 0.6, 0), Text = "+$0/s", TextColor3 = Color3.fromRGB(255, 255, 255), TextXAlignment = Enum.TextXAlignment.Left, Parent = top })
+local multLabel = text({ Size = UDim2.new(0.4, -8, 0.35, 0), Position = UDim2.new(0.6, 0, 0.6, 0), Text = "x1", TextColor3 = Color3.fromRGB(255, 200, 80), TextXAlignment = Enum.TextXAlignment.Right, Parent = top })
+
+local eventBanner = text({ Size = UDim2.new(0, 420, 0, 34), Position = UDim2.new(0.5, 0, 0, 104), AnchorPoint = Vector2.new(0.5, 0), Text = "", TextColor3 = Color3.fromRGB(255, 215, 0), Visible = false, Parent = gui })
+
+local carryLabel = text({ Size = UDim2.new(0, 500, 0, 44), Position = UDim2.new(0.5, 0, 0.72, 0), AnchorPoint = Vector2.new(0.5, 0.5), Text = "RUN TO YOUR BASE!", TextColor3 = Color3.fromRGB(255, 80, 80), Visible = false, Parent = gui })
+
+-- ------------------------------------------------------------
+-- Notifications
+-- ------------------------------------------------------------
+local toastHolder = new("Frame", { Size = UDim2.new(0, 520, 0, 260), Position = UDim2.new(0.5, 0, 1, -110), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Parent = gui }, {
+	new("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+local toastCount = 0
+local function toast(msg, color)
+	toastCount += 1
+	local l = text({ Size = UDim2.new(1, 0, 0, 30), Text = msg, TextColor3 = color or Color3.new(1, 1, 1), LayoutOrder = toastCount, TextTransparency = 1, TextStrokeTransparency = 1, Parent = toastHolder })
+	TweenService:Create(l, TweenInfo.new(0.2), { TextTransparency = 0, TextStrokeTransparency = 0 }):Play()
+	task.delay(4, function()
+		local tw = TweenService:Create(l, TweenInfo.new(0.5), { TextTransparency = 1, TextStrokeTransparency = 1 })
+		tw:Play()
+		tw.Completed:Wait()
+		l:Destroy()
+	end)
+	local items = {}
+	for _, c in toastHolder:GetChildren() do
+		if c:IsA("TextLabel") then
+			table.insert(items, c)
+		end
+	end
+	if #items > 7 then
+		table.sort(items, function(a, b)
+			return a.LayoutOrder < b.LayoutOrder
+		end)
+		items[1]:Destroy()
+	end
+end
+Remotes.Notify.OnClientEvent:Connect(toast)
+
+-- ------------------------------------------------------------
+-- Panneaux
+-- ------------------------------------------------------------
+local panels = {}
+local function panel(name, title, color)
+	local f = new("Frame", { Name = name, Size = UDim2.new(0, 460, 0, 380), Position = UDim2.new(0.5, 0, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(35, 35, 55), Visible = false, Parent = gui }, {
+		corner(18),
+		stroke(color, 4),
+		new("UISizeConstraint", { MaxSize = Vector2.new(460, 380) }),
+	})
+	text({ Size = UDim2.new(1, -70, 0, 46), Position = UDim2.new(0, 16, 0, 8), Text = title, TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left, Parent = f })
+	button({ Size = UDim2.new(0, 44, 0, 44), Position = UDim2.new(1, -54, 0, 8), Text = "X", BackgroundColor3 = Color3.fromRGB(230, 60, 60), Parent = f }, function()
+		f.Visible = false
+	end)
+	panels[name] = f
+	return f
+end
+
+local function toggle(name)
+	for n, p in panels do
+		p.Visible = (n == name) and not p.Visible
+	end
+end
+
+-- Boutique
+local shop = panel("Shop", "SHOP", Color3.fromRGB(255, 215, 0))
+local shopList = new("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -70), Position = UDim2.new(0, 12, 0, 60), BackgroundTransparency = 1, ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = shop }, {
+	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+local function shopItem(order, item, isPass)
+	local row = new("Frame", { Size = UDim2.new(1, -10, 0, 64), BackgroundColor3 = isPass and Color3.fromRGB(70, 50, 110) or Color3.fromRGB(45, 75, 60), LayoutOrder = order, Parent = shopList }, { corner(12) })
+	text({ Size = UDim2.new(0.62, 0, 0.55, 0), Position = UDim2.new(0, 10, 0, 4), Text = item.Name, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
+	text({ Size = UDim2.new(0.62, 0, 0.35, 0), Position = UDim2.new(0, 10, 0.58, 0), Text = item.Desc, TextColor3 = Color3.fromRGB(210, 210, 210), Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left, TextStrokeTransparency = 1, Parent = row })
+	button({ Size = UDim2.new(0.3, 0, 0, 46), Position = UDim2.new(0.68, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Text = "R$ " .. item.Price, BackgroundColor3 = Color3.fromRGB(60, 200, 90), Parent = row }, function()
+		if item.Id == 0 then
+			toast("Coming soon!", Color3.fromRGB(255, 200, 80))
+			return
+		end
+		if isPass then
+			MarketplaceService:PromptGamePassPurchase(player, item.Id)
+		else
+			MarketplaceService:PromptProductPurchase(player, item.Id)
+		end
+	end)
+end
+local order = 0
+for _, key in { "DoubleCash", "VIP", "ExtraSlots", "FastWalk" } do
+	order += 1
+	shopItem(order, Config.GamePasses[key], true)
+end
+for _, key in { "ServerLuck", "LuckyGoober", "CashSmall", "CashMedium", "CashLarge", "InstantLock" } do
+	order += 1
+	shopItem(order, Config.DevProducts[key], false)
+end
+
+-- Rebirth
+local rebirthPanel = panel("Rebirth", "REBIRTH", Color3.fromRGB(255, 120, 255))
+local rebirthInfo = text({ Size = UDim2.new(1, -40, 0, 150), Position = UDim2.new(0, 20, 0, 70), Text = "", Font = Enum.Font.FredokaOne, Parent = rebirthPanel })
+button({ Size = UDim2.new(0.7, 0, 0, 70), Position = UDim2.new(0.15, 0, 1, -100), Text = "REBIRTH!", BackgroundColor3 = Color3.fromRGB(200, 70, 220), Parent = rebirthPanel }, function()
+	local ok, msg = Remotes.Rebirth:InvokeServer()
+	toast(msg, ok and Color3.fromRGB(255, 120, 255) or Color3.fromRGB(255, 120, 120))
+	if ok then
+		rebirthPanel.Visible = false
+	end
+end)
+
+-- Daily
+local dailyPanel = panel("Daily", "DAILY REWARD", Color3.fromRGB(100, 200, 255))
+local dailyInfo = text({ Size = UDim2.new(1, -40, 0, 150), Position = UDim2.new(0, 20, 0, 70), Text = "", Parent = dailyPanel })
+local dailyButton = button({ Size = UDim2.new(0.7, 0, 0, 70), Position = UDim2.new(0.15, 0, 1, -100), Text = "CLAIM", BackgroundColor3 = Color3.fromRGB(60, 160, 255), Parent = dailyPanel }, function()
+	local ok, msg = Remotes.ClaimDaily:InvokeServer()
+	toast(msg, ok and Color3.fromRGB(110, 255, 110) or Color3.fromRGB(255, 120, 120))
+end)
+
+-- ------------------------------------------------------------
+-- Boutons à gauche
+-- ------------------------------------------------------------
+local side = new("Frame", { Size = UDim2.new(0, 120, 0, 330), Position = UDim2.new(0, 10, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Parent = gui }, {
+	new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+button({ Size = UDim2.new(1, 0, 0, 72), Text = "SHOP", BackgroundColor3 = Color3.fromRGB(255, 180, 0), LayoutOrder = 1, Parent = side }, function()
+	toggle("Shop")
+end)
+button({ Size = UDim2.new(1, 0, 0, 72), Text = "REBIRTH", BackgroundColor3 = Color3.fromRGB(200, 70, 220), LayoutOrder = 2, Parent = side }, function()
+	toggle("Rebirth")
+end)
+local dailySideButton = button({ Size = UDim2.new(1, 0, 0, 72), Text = "DAILY", BackgroundColor3 = Color3.fromRGB(60, 160, 255), LayoutOrder = 3, Parent = side }, function()
+	toggle("Daily")
+end)
+button({ Size = UDim2.new(1, 0, 0, 72), Text = "INVITE\n+10%", BackgroundColor3 = Color3.fromRGB(60, 200, 90), LayoutOrder = 4, Parent = side }, function()
+	local ok, can = pcall(function()
+		return SocialService:CanSendGameInviteAsync(player)
+	end)
+	if ok and can then
+		SocialService:PromptGameInvite(player)
+	else
+		toast("Invites aren't available right now", Color3.fromRGB(255, 120, 120))
+	end
+end)
+
+-- ------------------------------------------------------------
+-- Mise à jour du HUD
+-- ------------------------------------------------------------
+local shownCash = 0
+Remotes.State.OnClientEvent:Connect(function(s)
+	state = s
+	perSecLabel.Text = "+" .. Util.Money(s.PerSec) .. "/s"
+	multLabel.Text = "x" .. (math.floor(s.Mult * 100) / 100) .. (s.Friends > 0 and ("  (" .. s.Friends .. " friends)") or "")
+	local pct = math.clamp(s.Cash / math.max(s.RebirthCost, 1), 0, 1)
+	rebirthInfo.Text = string.format(
+		"Rebirths: %d\nCost: %s  (%d%%)\nReward: +%d%% cash forever\n+%d goober slot\nResets your cash & goobers",
+		s.Rebirths,
+		Util.Money(s.RebirthCost),
+		math.floor(pct * 100),
+		math.floor(Config.RebirthBonus * 100),
+		Config.SlotsPerRebirth
+	)
+	if s.DailyAvailable then
+		dailyInfo.Text = "Day " .. s.DailyStreak .. " reward is ready!\nCome back every day for bigger rewards"
+		dailyButton.Text = "CLAIM"
+		dailySideButton.Text = "DAILY (!)"
+	else
+		dailyInfo.Text = "Next reward in " .. Util.Time(s.DailyWait) .. "\nStreak day " .. s.DailyStreak
+		dailyButton.Text = "WAIT"
+		dailySideButton.Text = "DAILY"
+	end
+end)
+
+RunService.RenderStepped:Connect(function(dt)
+	-- compteur d'argent animé
+	shownCash += (state.Cash - shownCash) * math.min(dt * 8, 1)
+	if math.abs(state.Cash - shownCash) < 1 then
+		shownCash = state.Cash
+	end
+	cashLabel.Text = Util.Money(shownCash)
+
+	-- couleurs arc-en-ciel
+	local hue = (os.clock() * 0.25) % 1
+	for _, p in CollectionService:GetTagged("RainbowGoober") do
+		p.Color = Color3.fromHSV(hue, 0.8, 1)
+	end
+
+	-- bannière d'événement
+	local now = workspace:GetServerTimeNow()
+	local parts = {}
+	local luckEnd = workspace:GetAttribute("LuckEndsAt") or 0
+	if now < luckEnd then
+		table.insert(parts, "LUCK x" .. (workspace:GetAttribute("LuckMult") or 1) .. " " .. Util.Time(luckEnd - now))
+	end
+	local cashEnd = workspace:GetAttribute("CashEndsAt") or 0
+	if now < cashEnd then
+		table.insert(parts, "CASH x" .. (workspace:GetAttribute("CashMult") or 1) .. " " .. Util.Time(cashEnd - now))
+	end
+	if #parts > 0 then
+		eventBanner.Text = table.concat(parts, "  |  ")
+		eventBanner.Visible = true
+	else
+		local nextAt = workspace:GetAttribute("NextEventAt") or 0
+		eventBanner.Text = "Next event in " .. Util.Time(nextAt - now)
+		eventBanner.TextColor3 = Color3.fromRGB(220, 220, 220)
+		eventBanner.Visible = nextAt > now
+	end
+	if #parts > 0 then
+		eventBanner.TextColor3 = Color3.fromRGB(255, 215, 0)
+	end
+
+	local carrying = player:GetAttribute("Carrying") == true
+	carryLabel.Visible = carrying
+	if carrying then
+		carryLabel.Rotation = math.sin(os.clock() * 8) * 3
+	end
+end)
+
+-- ------------------------------------------------------------
+-- Prompts : chacun ne voit que ce qu'il peut faire
+-- ------------------------------------------------------------
+local function baseLocked(index)
+	local base = workspace:FindFirstChild("Bases") and workspace.Bases:FindFirstChild("Base" .. tostring(index))
+	return base ~= nil and workspace:GetServerTimeNow() < (base:GetAttribute("LockedUntil") or 0)
+end
+
+task.spawn(function()
+	while true do
+		local carrying = player:GetAttribute("Carrying") == true
+		for _, p in CollectionService:GetTagged("GGPrompt") do
+			local kind = p:GetAttribute("Kind")
+			local mine = p:GetAttribute("Owner") == player.UserId
+			if kind == "Steal" then
+				p.Enabled = not mine and not carrying and not baseLocked(p:GetAttribute("BaseIndex"))
+			elseif kind == "Sell" or kind == "Lock" then
+				p.Enabled = mine
+			elseif kind == "Buy" then
+				p.Enabled = not carrying
+			end
+		end
+		-- ma barrière ne me bloque pas
+		local bases = workspace:FindFirstChild("Bases")
+		if bases then
+			for _, b in bases:GetChildren() do
+				if b:GetAttribute("OwnerId") == player.UserId then
+					local barrier = b:FindFirstChild("Barrier")
+					if barrier then
+						barrier.CanCollide = false
+					end
+				end
+			end
+		end
+		task.wait(0.2)
+	end
+end)
+
+-- ------------------------------------------------------------
+-- Recul quand on se fait gifler
+-- ------------------------------------------------------------
+Remotes.Knockback.OnClientEvent:Connect(function(velocity)
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hrp or not hum then
+		return
+	end
+	hum.PlatformStand = true
+	hrp.AssemblyLinearVelocity = velocity
+	hrp.AssemblyAngularVelocity = Vector3.new(math.random(-10, 10), math.random(-10, 10), math.random(-10, 10))
+	task.delay(1.1, function()
+		if hum.Parent then
+			hum.PlatformStand = false
+			hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end
+	end)
+end)

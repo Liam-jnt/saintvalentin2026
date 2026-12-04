@@ -1,0 +1,129 @@
+# 🟣 GOOBER GRAB — jeu Roblox « collect, steal & rebirth »
+
+Jeu Roblox **100 % original** dans le genre le plus viral du moment :
+**acheter des créatures rigolotes → elles rapportent de l'argent sans rien faire → voler celles des autres → rebirth**.
+Toute la map, les créatures et l'interface sont générées **par le code** : aucun asset à importer.
+
+---
+
+## 🎮 Le concept (en 10 secondes)
+
+1. Des **Goobers** (créatures rigolotes, 7 raretés de *Common* à *Secret*) défilent sur un **tapis roulant**.
+2. Tu les **achètes** → ils vont dans **ta base** et te rapportent **$/seconde**.
+3. Tu peux **VOLER** les Goobers des autres (maintenir E), puis courir jusqu'à ta base avec le Goober sur la tête.
+4. Le propriétaire peut te **GIFLER** (outil *Slap*) pour récupérer son Goober.
+5. Tu peux **verrouiller ta base** pendant 60 s (bouton rouge).
+6. **Rebirth** = tu recommences avec +50 % de gains à vie et un emplacement en plus.
+7. **Mutations** rares : Gold x2, Diamond x5, **Rainbow x10**.
+8. **Événements** toutes les 12 min : *Lucky Rush* (chance x3) ou *Cash Rush* (argent x2).
+
+## 🔥 Pourquoi ça peut devenir viral
+
+| Mécanique | Effet |
+|---|---|
+| Voler / se faire voler + gifles | Des moments drôles et dramatiques, parfaits pour **TikTok et YouTube Shorts** |
+| Annonces dans tout le serveur (« X a volé Y à Z ! ») | Crée de la rivalité et donne envie de se venger |
+| **Bonus +10 % par ami dans le serveur** (max +50 %) + bouton INVITE | Les joueurs ramènent eux-mêmes leurs amis |
+| Raretés Mythic / Secret annoncées à tout le serveur | Effet « jackpot », on reste pour attendre la prochaine |
+| Gains hors-ligne + récompense quotidienne avec série | Les joueurs reviennent chaque jour (rétention D1/D7) |
+| Rebirth | Rejouabilité infinie |
+| Classement mondial au spawn | Compétition entre joueurs |
+
+## 💰 Monétisation (déjà codée)
+
+**Game Passes** (achat unique) : `2x Cash` · `VIP` (+25 %, auto-collecte) · `+5 Slots` · `Speed Boots`
+**Developer Products** (achetables plusieurs fois) : `Server Luck x3` (pour TOUT le serveur, annoncé à tous, très bon pour les ventes) · `Lucky Goober` (Epic garanti) · 3 packs d'argent (proportionnels à tes revenus, donc toujours utiles) · `Instant Lock`
+
+Les achats sont sécurisés : un même reçu ne peut pas être crédité deux fois (`ProcessReceipt` idempotent + sauvegarde immédiate).
+
+---
+
+## 🛠️ Installation (15 minutes)
+
+### Option A — avec Rojo (recommandé)
+```bash
+# 1. Installer Rokit : https://github.com/rojo-rbx/rokit
+rokit install            # installe Rojo (version dans rokit.toml)
+# 2. Construire le fichier de jeu
+cd roblox-game
+rojo build -o GooberGrab.rbxl
+```
+3. Ouvre `GooberGrab.rbxl` dans **Roblox Studio** → **Play** pour tester.
+
+### Option B — sans Rojo (copier-coller dans Studio)
+Crée cette structure dans Studio, avec le contenu des fichiers :
+
+| Fichier | Où dans Studio | Type |
+|---|---|---|
+| `src/shared/*.luau` | `ReplicatedStorage > Shared` (Folder) | **ModuleScript** (nom = nom du fichier sans `.luau`) |
+| `src/server/Main.server.luau` | `ServerScriptService > Server` (Folder) | **Script** nommé `Main` |
+| `src/server/*.luau` (les autres) | `ServerScriptService > Server` | **ModuleScript** |
+| `src/client/Main.client.luau` | `StarterPlayer > StarterPlayerScripts > Client` (Folder) | **LocalScript** |
+
+### Réglages obligatoires dans Studio
+- **File → Publish to Roblox** (crée l'expérience).
+- **Game Settings → Security → Enable Studio Access to API Services = ON** (sinon pas de sauvegarde).
+- **Game Settings → Places → Max Players = 8** (8 bases par serveur).
+- Avatar : R15, **Game Settings → Avatar → Collision = Inner Box** (conseillé).
+
+### Brancher la monétisation
+1. Sur **create.roblox.com → ton expérience → Monetization**, crée les 4 *Passes* et les 6 *Developer Products* (noms et prix conseillés dans `src/shared/Config.luau`).
+2. Copie chaque **ID** dans `Config.GamePasses[...].Id` et `Config.DevProducts[...].Id`.
+3. Tant qu'un ID vaut `0`, le bouton affiche « Coming soon ».
+
+### Commandes admin (créateur du jeu, dans le chat)
+`/event luck` · `/event cash` · `/cash 1000000`
+
+---
+
+## ⚖️ Équilibrage
+Tout se règle dans **`src/shared/Config.luau`** (prix du rebirth, durée du verrou, fréquence des événements, chances…) et **`src/shared/Goobers.luau`** (créatures, prix, revenus).
+Pour ajouter une créature : ajoute une ligne dans `Goobers.List`, elle est automatiquement générée en 3D.
+
+---
+
+## 🚀 Plan de lancement pour viser 20 000 joueurs
+
+> ⚠️ **Soyons honnêtes** : aucun code ne garantit 20 000 joueurs en même temps. Ça dépend surtout de la **miniature**, des **vidéos** et des **mises à jour**. Le jeu contient déjà les mécaniques qui fonctionnent, voici le plan pour les exploiter.
+
+**Semaine 0 : finitions avant le lancement**
+- **Icône et miniatures** : c'est le facteur n°1 du taux de clic. Gros Goober Rainbow, couleurs saturées, une émotion (choc, rire), un texte court du type « STEAL THE SECRET GOOBER! ». Fais 3 versions pour les **A/B tester** (Roblox le permet nativement).
+- Ajoute des **sons** (gifle, achat, vol) avec des sons gratuits du Creator Store (cherche « slap », « cash »).
+- Remplace les boules par de **vrais modèles 3D** de Goobers (Blender ou Creator Store) : c'est ce qui fait partager.
+- Teste à 8 joueurs (Studio → Test → *Local Server*, 4 à 8 joueurs).
+
+**Semaine 1 : le lancement**
+- **Publicités Roblox** (Ads Manager) : 50 à 200 € pour amorcer. L'algorithme de Roblox recommande les jeux qui ont une bonne **rétention** et un bon **temps de jeu**, la pub sert seulement à démarrer.
+- **TikTok / YouTube Shorts / Reels** : 2 à 3 vidéos par jour (« J'ai volé le Goober SECRET de mon ami », « Il m'a giflé à 1 mètre de ma base »…). C'est **LA** source de joueurs gratuits.
+- Groupe Roblox + serveur Discord (codes, annonces des mises à jour).
+
+**Ensuite : mises à jour chaque semaine (indispensable)**
+- Nouveaux Goobers chaque **samedi** à heure fixe, avec un compte à rebours dans le jeu (les joueurs se connectent en même temps, ce qui crée des pics de joueurs simultanés).
+- Événements à thème (Halloween, Noël, Saint-Valentin…), mutations limitées, codes promo.
+- Suis les statistiques dans **Creator Dashboard → Analytics** : rétention D1 (vise plus de 20 %), durée de session, conversion des achats.
+
+**Combien ça rapporte**
+- Les Robux gagnés s'échangent contre de l'argent réel via **DevEx** (il faut avoir 13 ans ou plus, au moins 30 000 Robux et un compte vérifié).
+- Ordre de grandeur : un jeu à quelques milliers de joueurs simultanés avec une bonne monétisation peut rapporter **plusieurs milliers d'euros par mois**.
+
+---
+
+## 📁 Structure
+```
+roblox-game/
+├── default.project.json      # config Rojo
+├── rokit.toml
+└── src/
+    ├── shared/   Config, Goobers, Util           (ReplicatedStorage)
+    ├── server/   Main + services                 (ServerScriptService)
+    │   ├── World               map générée en code
+    │   ├── DataService         sauvegarde DataStore
+    │   ├── BaseService         bases, revenus, collecte, verrou
+    │   ├── ConveyorService     tapis roulant + achat
+    │   ├── StealService        vol + gifle (Slap)
+    │   ├── ProgressService     argent, rebirth, daily, offline, bonus amis
+    │   ├── MonetizationService game passes + produits Robux
+    │   ├── EventService        chance / événements
+    │   └── LeaderboardService  classement mondial
+    └── client/   Main.client   HUD, boutique, notifications, effets
+```
