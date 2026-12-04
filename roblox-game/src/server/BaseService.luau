@@ -268,9 +268,10 @@ function BaseService.Lock(player, force)
 		S.Notify(player, "Lock ready in " .. math.ceil(readyAt - t) .. "s", Color3.fromRGB(255, 120, 120))
 		return false
 	end
-	base.Model:SetAttribute("LockedUntil", t + Config.LockDuration)
-	base.Model:SetAttribute("LockReadyAt", t + Config.LockDuration + Config.LockCooldown)
-	S.Notify(player, "Base locked for " .. Config.LockDuration .. "s!", Color3.fromRGB(120, 200, 255))
+	local dur = Config.LockDuration + S.Progress.Level(player, "Lock") * Config.UpgradeByKey.Lock.Per
+	base.Model:SetAttribute("LockedUntil", t + dur)
+	base.Model:SetAttribute("LockReadyAt", t + dur + Config.LockCooldown)
+	S.Notify(player, "Base locked for " .. dur .. "s!", Color3.fromRGB(120, 200, 255))
 	return true
 end
 

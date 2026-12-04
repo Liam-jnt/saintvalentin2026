@@ -101,6 +101,23 @@ qui défilent, écran « HYPE » (zoom + flash + caméra qui tremble) pour les r
 **Tes propres modèles** : mets un Model nommé comme l'id (ex. `gooberissimo`) dans
 `ReplicatedStorage > GooberModels` et il remplace le modèle généré.
 
+## 🌙 Mise à jour « AESTHETIC » (persos, hiver, nuit, gros shop)
+
+- **Brainrots = vrais personnages** : une tête-objet (requin, tasse, frigo, banane, volcan, planète…)
+  sur un vrai corps (baskets, jambes, t-shirt, bras, gants), 2 fois plus grands, ailes, capes, couronnes.
+  Le code est dans `src/server/BrainrotRig.luau` (25 types de têtes, 10 chapeaux, 7 visages).
+- **31 Brainrots** et **2 nouvelles raretés** : *Celestial* (~1 sur 5 millions) et *Infinity* (~1 sur 50 millions).
+- **Hiver** (décembre → février) : neige au sol avec des touffes d'herbe, sapins enneigés, étangs gelés.
+- **Cycle jour/nuit** de 12 min : la nuit, **chance x2** pour tout le serveur (annoncé à l'écran).
+- **Maisons aesthetic** : enduit pastel, parquet, tapis bordé de néon, ruban LED, lanternes, baies vitrées,
+  jardinières fleuries, guirlande lumineuse, toit-terrasse avec verrière.
+- **Gros shop à onglets** :
+  - *UPGRADES* (argent du jeu) : Cash Boost (+20%/niv), Golden Touch (achats qui deviennent GOLD), Sprint, Stronger Lock, Offline Earnings
+  - *CRATES* (Robux) : Mythic / God / Secret Crate (rareté garantie)
+  - *BOOSTS* : ADMIN ABUSE pour tout le serveur, x2 Cash 30 min, Server Luck, paquets d'argent
+  - *PASSES* : 3x Cash, 2x Cash, Lucky Hands, VIP, +5 Slots, Speed Boots
+  Crée les produits sur create.roblox.com et colle les IDs dans `Config.luau`.
+
 ## 🛠️ Installation (15 minutes)
 
 ### Option A — avec Rojo (recommandé)
@@ -151,7 +168,7 @@ Dans Studio toutes les commandes marchent pour toi. Tape-les avec `!` (ou `/`) :
 
 Ids : bananito, tazzone, ciabattino, pomodorino, polpo, gattostiera, frigorifero, ranaravioli, pinguinopiano,
 cactusso, elicotterino, muccavolante, lampadina, dinodisco, astrolasagna, vulcano, respaghettone, fantasmino,
-robottone, gooberissimo (+ ceux de Noël : snowgoob, gingergus, elfiejingles, rudolfo, presentmimic, santagoober, goldenreindeer).
+robottone, squaloombra, gooberissimo, anguriello, squalino, cappuccinja, dragonissimo, angelotto, pianetino, infinitissimo (+ ceux de Noël : snowgoob, gingergus, elfiejingles, rudolfo, presentmimic, santagoober, goldenreindeer).
 
 Pour être admin en ligne, ajoute ton UserId dans `Config.Admins`.
 

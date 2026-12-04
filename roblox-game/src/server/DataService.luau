@@ -37,6 +37,8 @@ local function template()
 		PurchaseOrder = {},
 		Advent = { Year = 0, Days = {} }, -- calendrier de l'Avent
 		ReindeerClaimed = false, -- Festive Pass
+		Upgrades = {}, -- [clé] = niveau
+		BoostEndsAt = 0, -- x2 cash perso (os.time)
 	}
 end
 

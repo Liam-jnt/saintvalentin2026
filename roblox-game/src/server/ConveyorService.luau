@@ -41,6 +41,19 @@ local function buy(player, entry)
 	end
 	entry.Sold = true
 	S.Progress.SpendCash(player, entry.Price)
+	-- Golden Touch (amélioration) + Lucky Hands (pass) : mutation bonus à l'achat
+	if entry.Mut == "Normal" then
+		local chance = S.Progress.Level(player, "Golden") * Config.UpgradeByKey.Golden.Per
+		local lucky = S.Monetization.OwnsPass(player, "LuckyHands")
+		if lucky then
+			chance += 0.15
+		end
+		if math.random() < chance then
+			local r = math.random()
+			entry.Mut = (lucky and r < 0.08) and "Rainbow" or ((lucky and r < 0.35) and "Diamond" or "Gold")
+			S.Notify(player, "LUCKY! It turned " .. entry.Mut:upper() .. "!", Config.MutationByName[entry.Mut].Color or Color3.fromRGB(255, 120, 255))
+		end
+	end
 	S.Base.AddGoober(player, { Id = entry.Id, Mut = entry.Mut })
 	entry.Model:Destroy()
 

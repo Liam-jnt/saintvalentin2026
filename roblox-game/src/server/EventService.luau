@@ -46,6 +46,10 @@ function EventService.IsAdminAbuse(): boolean
 	return now() < attr("AdminAbuseEndsAt")
 end
 
+function EventService.IsNight(): boolean
+	return Config.IsNightAt(now())
+end
+
 function EventService.GetWeather(): string
 	if now() < attr("WeatherEndsAt") then
 		return workspace:GetAttribute("Weather") or ""
@@ -60,6 +64,9 @@ function EventService.GetLuck(): number
 	end
 	if EventService.IsAdminAbuse() then
 		luck = math.max(luck, Config.AdminAbuse.Luck)
+	end
+	if EventService.IsNight() then
+		luck *= Config.NightLuck
 	end
 	return luck
 end
@@ -163,7 +170,7 @@ local function randomWeather()
 end
 
 function EventService.StartAdminAbuse(duration, byName)
-	workspace:SetAttribute("AdminAbuseEndsAt", now() + duration)
+	workspace:SetAttribute("AdminAbuseEndsAt", math.max(attr("AdminAbuseEndsAt"), now()) + duration)
 	EventService.StartWeather(randomWeather(), Config.AdminAbuse.WeatherEvery)
 	EventService.Hype("ADMIN ABUSE!!!", Color3.fromRGB(255, 60, 60), 3)
 	S.NotifyAll("ADMIN ABUSE! x" .. Config.AdminAbuse.Luck .. " luck, x" .. Config.AdminAbuse.CashMult .. " cash, Secret & OG boosted for " .. Util.Time(duration) .. "!", Color3.fromRGB(255, 60, 60))
@@ -195,7 +202,7 @@ local function pickGoober(list)
 	end)
 end
 
-function EventService.Roll(minOrder)
+function EventService.Roll(minOrder, noHoliday)
 	local luck = EventService.GetLuck()
 	local abuse = EventService.IsAdminAbuse()
 	local weather = EventService.GetWeather()
@@ -203,7 +210,7 @@ function EventService.Roll(minOrder)
 	minOrder = minOrder or 1
 	local pool = {}
 	for _, r in Config.Rarities do
-		if r.Order >= minOrder and Goobers.ByRarity[r.Name] and (christmas or not r.Holiday) then
+		if r.Order >= minOrder and Goobers.ByRarity[r.Name] and ((christmas and not noHoliday) or not r.Holiday) then
 			table.insert(pool, r)
 		end
 	end
@@ -261,6 +268,7 @@ function EventService.Start()
 		workspace:SetAttribute("NextAbuseAt", nextAbuse)
 		local nextAbuseWeather = 0
 		local cycle = 0
+		local wasNight = EventService.IsNight()
 		while true do
 			task.wait(1)
 			local t = now()
@@ -284,6 +292,18 @@ function EventService.Start()
 					if EventService.GetWeather() == "" then
 						EventService.StartWeather(randomWeather(), Config.AdminAbuse.WeatherEvery)
 					end
+				end
+			end
+
+			-- tombée de la nuit / lever du jour
+			local night = EventService.IsNight()
+			if night ~= wasNight then
+				wasNight = night
+				if night then
+					S.NotifyAll("NIGHT HAS FALLEN! x" .. Config.NightLuck .. " luck until sunrise!", Color3.fromRGB(140, 150, 255))
+					EventService.Hype("NIGHT LUCK x" .. Config.NightLuck, Color3.fromRGB(140, 150, 255), 1)
+				else
+					S.NotifyAll("Good morning! The sun is up.", Color3.fromRGB(255, 220, 120))
 				end
 			end
 

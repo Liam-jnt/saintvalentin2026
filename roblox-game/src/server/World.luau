@@ -14,7 +14,8 @@ local World = {}
 
 local BASE_W = 56 -- largeur (X local)
 local BASE_D = 50 -- profondeur (Z local)
-local WALL_H = 16
+local WALL_H = 20
+local WINTER = Config.IsWinter()
 local DOOR_W = 14
 local UP = CFrame.Angles(0, 0, math.pi / 2) -- cylindre vertical
 
@@ -117,6 +118,24 @@ local function buildTerrain()
 	T:Clear()
 	-- sol en herbe (surface à y = 0)
 	T:FillBlock(CFrame.new(0, -8, 0), Vector3.new(600, 16, 440), M.Grass)
+	if WINTER then
+		-- l'hiver : une couche de neige par-dessus l'herbe, avec quelques touffes qui dépassent
+		T:FillBlock(CFrame.new(0, -1, 0), Vector3.new(600, 2, 440), M.Snow)
+		local rng = Random.new(77)
+		for _ = 1, 60 do
+			local x, z = rng:NextNumber(-280, 280), rng:NextNumber(-210, 210)
+			if math.abs(z) > 40 then
+				T:FillCylinder(CFrame.new(x, -1, z), 2, rng:NextNumber(4, 9), M.Grass)
+			end
+		end
+		-- petites congères
+		for _ = 1, 40 do
+			local x, z = rng:NextNumber(-280, 280), rng:NextNumber(-210, 210)
+			if math.abs(z) > 45 then
+				T:FillBall(Vector3.new(x, -2, z), rng:NextNumber(4, 7), M.Snow)
+			end
+		end
+	end
 	-- grandes allées pavées de chaque côté du tapis roulant
 	for _, z in { 20, -20 } do
 		T:FillBlock(CFrame.new(0, -1, z), Vector3.new(360, 2.2, 24), M.Pavement)
@@ -135,7 +154,7 @@ local function buildTerrain()
 	-- étangs dans les coins
 	for _, p in { Vector3.new(-225, 0, 150), Vector3.new(225, 0, -150), Vector3.new(-230, 0, -40), Vector3.new(230, 0, 40) } do
 		T:FillCylinder(CFrame.new(p + Vector3.new(0, -3, 0)), 5, 22, M.Sand)
-		T:FillCylinder(CFrame.new(p + Vector3.new(0, -2.2, 0)), 4, 19, M.Water)
+		T:FillCylinder(CFrame.new(p + Vector3.new(0, -2.2, 0)), 4, 19, WINTER and M.Glacier or M.Water)
 	end
 	pcall(function()
 		T.Decoration = true -- herbe animée
@@ -165,7 +184,29 @@ local function tree(parent, pos, scale, rng)
 		local off = Vector3.new(rng:NextNumber(-2.5, 2.5) * scale, h + rng:NextNumber(-1, 3) * scale, rng:NextNumber(-2.5, 2.5) * scale)
 		local s = rng:NextNumber(6, 9) * scale
 		part({ Name = "Leaves", Shape = Enum.PartType.Ball, Size = Vector3.one * s, CFrame = CFrame.new(pos + off), Color = greens[rng:NextInteger(1, #greens)], Material = M.Grass, CanCollide = false, Parent = m })
+		if WINTER then
+			part({ Name = "SnowCap", Shape = Enum.PartType.Ball, Size = Vector3.one * s * 0.8, CFrame = CFrame.new(pos + off + Vector3.new(0, s * 0.18, 0)), Color = C(250, 252, 255), Material = M.Snow, CanCollide = false, Parent = m })
+		end
 	end
+	return m
+end
+
+-- sapin enneigé (étages de cônes)
+local function pine(parent, pos, scale)
+	local m = Instance.new("Model")
+	m.Name = "Pine"
+	m.Parent = parent
+	part({ Name = "Trunk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(4 * scale, 1.6 * scale, 1.6 * scale), CFrame = CFrame.new(pos + Vector3.new(0, 2 * scale, 0)) * UP, Color = C(100, 65, 40), Material = M.Wood, Parent = m })
+	for i = 0, 3 do
+		local w = (11 - i * 2.4) * scale
+		local y = (4 + i * 3.4) * scale
+		for k = 0, 2 do
+			local ww = w * (1 - k * 0.3)
+			part({ Name = "Needles", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2 * scale, ww, ww), CFrame = CFrame.new(pos + Vector3.new(0, y + k * 1.1 * scale, 0)) * UP, Color = C(30, 110, 70), Material = M.Grass, CanCollide = false, Parent = m })
+		end
+		part({ Name = "SnowCap", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5 * scale, w * 0.42, w * 0.42), CFrame = CFrame.new(pos + Vector3.new(0, y + 3 * scale, 0)) * UP, Color = C(250, 252, 255), Material = M.Snow, CanCollide = false, Parent = m })
+	end
+	part({ Name = "Top", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.4 * scale, CFrame = CFrame.new(pos + Vector3.new(0, 17.6 * scale, 0)), Color = C(250, 252, 255), Material = M.Snow, CanCollide = false, Parent = m })
 	return m
 end
 
@@ -237,7 +278,11 @@ local function buildDecor(map)
 			end
 		end
 		if outside and not nearPond and not onPath then
-			tree(deco, Vector3.new(x, 0, z), rng:NextNumber(0.9, 1.6), rng)
+			if WINTER and rng:NextNumber() < 0.5 then
+				pine(deco, Vector3.new(x, 0, z), rng:NextNumber(0.9, 1.5))
+			else
+				tree(deco, Vector3.new(x, 0, z), rng:NextNumber(0.9, 1.6), rng)
+			end
 			placed += 1
 		end
 	end
@@ -341,17 +386,28 @@ local function buildBase(index, center, parent)
 	local wallColor = Color3.fromHSV(hue, 0.25, 0.95)
 	local trim = C(245, 240, 230)
 
-	-- sol en damier
-	part({ Name = "Floor", Size = Vector3.new(BASE_W, 1, BASE_D), CFrame = cf * CFrame.new(0, 0.5, 0), Color = C(240, 238, 232), Material = M.Marble, Parent = model })
-	for i = 0, 9 do
-		if i % 2 == 0 then
-			part({ Name = "Tile", Size = Vector3.new(BASE_W - 2, 0.1, BASE_D / 10), CFrame = cf * CFrame.new(0, 1.02, -BASE_D / 2 + BASE_D / 20 + i * BASE_D / 10), Color = accent:Lerp(Color3.new(1, 1, 1), 0.75), Material = M.Marble, CanCollide = false, Parent = model })
-		end
-	end
-	-- tapis d'entrée
-	part({ Name = "Carpet", Size = Vector3.new(DOOR_W - 2, 0.12, 14), CFrame = cf * CFrame.new(0, 1.06, -BASE_D / 2 + 7), Color = accent:Lerp(Color3.new(0, 0, 0), 0.2), Material = M.Fabric, CanCollide = false, Parent = model })
+	-- ===== MAISON "AESTHETIC" =====
+	local wood = C(205, 160, 115)
+	local darkWood = C(95, 62, 42)
+	local plaster = Color3.fromHSV(hue, 0.2, 1)
+	local soft = accent:Lerp(Color3.new(1, 1, 1), 0.65)
 
-	-- murs en briques
+	-- parquet + grand tapis pastel bordé de néon
+	part({ Name = "Floor", Size = Vector3.new(BASE_W, 1, BASE_D), CFrame = cf * CFrame.new(0, 0.5, 0), Color = wood, Material = M.WoodPlanks, Parent = model })
+	part({ Name = "Rug", Size = Vector3.new(BASE_W - 8, 0.12, BASE_D - 14), CFrame = cf * CFrame.new(0, 1.06, 3), Color = soft, Material = M.Fabric, CanCollide = false, Parent = model })
+	for _, e in {
+		{ Vector3.new(BASE_W - 8, 0.14, 0.35), Vector3.new(0, 1.1, 3 - (BASE_D - 14) / 2) },
+		{ Vector3.new(BASE_W - 8, 0.14, 0.35), Vector3.new(0, 1.1, 3 + (BASE_D - 14) / 2) },
+		{ Vector3.new(0.35, 0.14, BASE_D - 14), Vector3.new(-(BASE_W - 8) / 2, 1.1, 3) },
+		{ Vector3.new(0.35, 0.14, BASE_D - 14), Vector3.new((BASE_W - 8) / 2, 1.1, 3) },
+	} do
+		part({ Name = "RugGlow", Size = e[1], CFrame = cf * CFrame.new(e[2]), Color = accent, Material = M.Neon, CanCollide = false, Parent = model })
+	end
+	-- allée d'entrée dehors
+	part({ Name = "Path", Size = Vector3.new(DOOR_W, 0.4, 10), CFrame = cf * CFrame.new(0, 0.2, -BASE_D / 2 - 5), Color = C(225, 220, 210), Material = M.Slate, Parent = model })
+	part({ Name = "Carpet", Size = Vector3.new(DOOR_W - 2, 0.12, 10), CFrame = cf * CFrame.new(0, 1.06, -BASE_D / 2 + 5), Color = accent:Lerp(Color3.new(0, 0, 0), 0.15), Material = M.Fabric, CanCollide = false, Parent = model })
+
+	-- murs : enduit pastel, soubassement en bois, ruban LED en haut
 	local frontSeg = (BASE_W - DOOR_W) / 2
 	local walls = {
 		{ Vector3.new(frontSeg, WALL_H, 1), CFrame.new(-(DOOR_W / 2 + frontSeg / 2), WALL_H / 2 + 1, -BASE_D / 2) },
@@ -361,34 +417,92 @@ local function buildBase(index, center, parent)
 		{ Vector3.new(BASE_W, WALL_H, 1), CFrame.new(0, WALL_H / 2 + 1, BASE_D / 2) },
 	}
 	for _, w in walls do
-		part({ Name = "Wall", Size = w[1], CFrame = cf * w[2], Color = wallColor, Material = M.Brick, Parent = model })
-		-- plinthe et corniche
-		part({ Name = "Trim", Size = w[1] * Vector3.new(1, 0, 1) + Vector3.new(0.4, 1.2, 0.4), CFrame = cf * w[2] * CFrame.new(0, -WALL_H / 2 + 0.6, 0), Color = trim, Material = M.WoodPlanks, Parent = model })
-		part({ Name = "Trim", Size = w[1] * Vector3.new(1, 0, 1) + Vector3.new(0.6, 1, 0.6), CFrame = cf * w[2] * CFrame.new(0, WALL_H / 2 - 0.5, 0), Color = trim, Material = M.WoodPlanks, Parent = model })
+		local flat = w[1] * Vector3.new(1, 0, 1)
+		part({ Name = "Wall", Size = w[1], CFrame = cf * w[2], Color = plaster, Material = M.Plaster, Parent = model })
+		part({ Name = "Wainscot", Size = flat + Vector3.new(0.3, 5, 0.3), CFrame = cf * w[2] * CFrame.new(0, -WALL_H / 2 + 2.5, 0), Color = darkWood, Material = M.WoodPlanks, Parent = model })
+		part({ Name = "Trim", Size = flat + Vector3.new(0.4, 0.4, 0.4), CFrame = cf * w[2] * CFrame.new(0, -WALL_H / 2 + 5.1, 0), Color = C(255, 250, 240), Parent = model })
+		part({ Name = "Cornice", Size = flat + Vector3.new(0.6, 1, 0.6), CFrame = cf * w[2] * CFrame.new(0, WALL_H / 2 - 0.5, 0), Color = C(255, 250, 240), Parent = model })
+		part({ Name = "LED", Size = flat + Vector3.new(0.3, 0.35, 0.3), CFrame = cf * w[2] * CFrame.new(0, WALL_H / 2 - 1.6, 0), Color = accent, Material = M.Neon, CanCollide = false, Parent = model })
 	end
-	-- piliers d'angle avec lumière
+	-- poteaux d'angle en bois avec lanternes
 	for _, px in { -BASE_W / 2, BASE_W / 2 } do
 		for _, pz in { -BASE_D / 2, BASE_D / 2 } do
-			part({ Name = "Pillar", Size = Vector3.new(2.6, WALL_H + 1, 2.6), CFrame = cf * CFrame.new(px, WALL_H / 2 + 1.5, pz), Color = trim, Material = M.Concrete, Parent = model })
-			local cap = part({ Name = "PillarCap", Shape = Enum.PartType.Ball, Size = Vector3.one * 2.4, CFrame = cf * CFrame.new(px, WALL_H + 2.6, pz), Color = accent, Material = M.Neon, Parent = model })
-			light(cap, accent, 16, 1.2)
+			part({ Name = "Pillar", Size = Vector3.new(2.4, WALL_H + 1, 2.4), CFrame = cf * CFrame.new(px, WALL_H / 2 + 1.5, pz), Color = darkWood, Material = M.WoodPlanks, Parent = model })
+			part({ Name = "Lantern", Size = Vector3.new(2.2, 2.6, 2.2), CFrame = cf * CFrame.new(px, WALL_H + 4.4, pz), Color = C(255, 240, 210), Material = M.Glass, Transparency = 0.3, Parent = model })
+			local core = part({ Name = "LanternCore", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.3, CFrame = cf * CFrame.new(px, WALL_H + 4.4, pz), Color = C(255, 205, 130), Material = M.Neon, CanCollide = false, Parent = model })
+			part({ Name = "LanternCap", Size = Vector3.new(2.6, 0.4, 2.6), CFrame = cf * CFrame.new(px, WALL_H + 5.9, pz), Color = darkWood, Material = M.Metal, Parent = model })
+			light(core, C(255, 200, 130), 18, 1.4)
 		end
 	end
-	-- fenêtres sur les côtés et au fond
+	-- grandes baies vitrées + jardinières fleuries
+	local flowerColors = { C(255, 120, 180), C(255, 220, 80), C(190, 120, 255), C(255, 255, 255), C(255, 140, 90) }
+	local fi = 0
+	local function flowers(cframe, length, alongX)
+		for k = 0, math.floor(length / 1.6) do
+			fi += 1
+			local off = -length / 2 + k * 1.6
+			local pos = alongX and Vector3.new(off, 0.9, 0) or Vector3.new(0, 0.9, off)
+			part({ Name = "Flower", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.1, CFrame = cframe * CFrame.new(pos), Color = flowerColors[fi % #flowerColors + 1], CanCollide = false, Parent = model })
+			part({ Name = "Leaf", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.3, CFrame = cframe * CFrame.new(pos * Vector3.new(1, 0.4, 1) + (alongX and Vector3.new(0.8, 0, 0) or Vector3.new(0, 0, 0.8))), Color = C(70, 170, 80), Material = M.Grass, CanCollide = false, Parent = model })
+		end
+	end
 	for _, side in { -1, 1 } do
 		for _, z in { -10, 10 } do
-			part({ Name = "WindowFrame", Size = Vector3.new(1.4, 6.6, 8.6), CFrame = cf * CFrame.new(side * BASE_W / 2, 9, z), Color = trim, Material = M.WoodPlanks, Parent = model })
-			part({ Name = "Window", Size = Vector3.new(1.5, 5.6, 7.6), CFrame = cf * CFrame.new(side * BASE_W / 2, 9, z), Color = C(170, 220, 255), Material = M.Glass, Transparency = 0.35, Parent = model })
+			part({ Name = "WindowFrame", Size = Vector3.new(1.4, 10.6, 12.6), CFrame = cf * CFrame.new(side * BASE_W / 2, 12, z), Color = C(255, 250, 240), Parent = model })
+			part({ Name = "Window", Size = Vector3.new(1.5, 9.6, 11.6), CFrame = cf * CFrame.new(side * BASE_W / 2, 12, z), Color = C(185, 225, 255), Material = M.Glass, Transparency = 0.4, Parent = model })
+			part({ Name = "Mullion", Size = Vector3.new(1.6, 9.6, 0.4), CFrame = cf * CFrame.new(side * BASE_W / 2, 12, z), Color = C(255, 250, 240), Parent = model })
+			local box = cf * CFrame.new(side * (BASE_W / 2 + 1.3), 6.4, z)
+			part({ Name = "Planter", Size = Vector3.new(1.6, 1.2, 12), CFrame = box, Color = darkWood, Material = M.WoodPlanks, Parent = model })
+			flowers(box, 11, false)
 		end
 	end
 	for _, x in { -16, 16 } do
-		part({ Name = "WindowFrame", Size = Vector3.new(10.6, 6.6, 1.4), CFrame = cf * CFrame.new(x, 9, BASE_D / 2), Color = trim, Material = M.WoodPlanks, Parent = model })
-		part({ Name = "Window", Size = Vector3.new(9.6, 5.6, 1.5), CFrame = cf * CFrame.new(x, 9, BASE_D / 2), Color = C(170, 220, 255), Material = M.Glass, Transparency = 0.35, Parent = model })
+		part({ Name = "WindowFrame", Size = Vector3.new(12.6, 10.6, 1.4), CFrame = cf * CFrame.new(x, 12, BASE_D / 2), Color = C(255, 250, 240), Parent = model })
+		part({ Name = "Window", Size = Vector3.new(11.6, 9.6, 1.5), CFrame = cf * CFrame.new(x, 12, BASE_D / 2), Color = C(185, 225, 255), Material = M.Glass, Transparency = 0.4, Parent = model })
 	end
-	-- toit en verre avec poutres
-	part({ Name = "Roof", Size = Vector3.new(BASE_W + 2, 0.6, BASE_D + 2), CFrame = cf * CFrame.new(0, WALL_H + 1.3, 0), Color = accent:Lerp(Color3.new(1, 1, 1), 0.5), Transparency = 0.55, Material = M.Glass, Parent = model })
+	-- toit plat avec grande verrière, bordure néon et guirlande lumineuse
+	local roofY = WALL_H + 1.6
+	local rim = 7
+	for _, r in {
+		{ Vector3.new(BASE_W + 6, 1.2, rim), Vector3.new(0, roofY, -(BASE_D + 6) / 2 + rim / 2) },
+		{ Vector3.new(BASE_W + 6, 1.2, rim), Vector3.new(0, roofY, (BASE_D + 6) / 2 - rim / 2) },
+		{ Vector3.new(rim, 1.2, BASE_D + 6 - rim * 2), Vector3.new(-(BASE_W + 6) / 2 + rim / 2, roofY, 0) },
+		{ Vector3.new(rim, 1.2, BASE_D + 6 - rim * 2), Vector3.new((BASE_W + 6) / 2 - rim / 2, roofY, 0) },
+	} do
+		part({ Name = "RoofRim", Size = r[1], CFrame = cf * CFrame.new(r[2]), Color = C(250, 248, 245), Parent = model })
+	end
+	part({ Name = "Roof", Size = Vector3.new(BASE_W + 6 - rim * 2, 0.4, BASE_D + 6 - rim * 2), CFrame = cf * CFrame.new(0, roofY + 0.3, 0), Color = soft, Material = M.Glass, Transparency = 0.6, Parent = model })
 	for _, x in { -BASE_W / 4, 0, BASE_W / 4 } do
-		part({ Name = "Beam", Size = Vector3.new(1, 1, BASE_D + 2), CFrame = cf * CFrame.new(x, WALL_H + 1.9, 0), Color = trim, Material = M.WoodPlanks, Parent = model })
+		part({ Name = "Beam", Size = Vector3.new(0.8, 0.8, BASE_D + 6 - rim * 2), CFrame = cf * CFrame.new(x, roofY + 0.5, 0), Color = darkWood, Material = M.WoodPlanks, Parent = model })
+	end
+	for _, e in {
+		{ Vector3.new(BASE_W + 6.4, 0.4, 0.4), Vector3.new(0, roofY - 0.4, -(BASE_D + 6) / 2) },
+		{ Vector3.new(BASE_W + 6.4, 0.4, 0.4), Vector3.new(0, roofY - 0.4, (BASE_D + 6) / 2) },
+		{ Vector3.new(0.4, 0.4, BASE_D + 6.4), Vector3.new(-(BASE_W + 6) / 2, roofY - 0.4, 0) },
+		{ Vector3.new(0.4, 0.4, BASE_D + 6.4), Vector3.new((BASE_W + 6) / 2, roofY - 0.4, 0) },
+	} do
+		part({ Name = "RoofGlow", Size = e[1], CFrame = cf * CFrame.new(e[2]), Color = accent, Material = M.Neon, CanCollide = false, Parent = model })
+	end
+	local bulbColors = { C(255, 90, 90), C(255, 220, 80), C(90, 220, 255), C(150, 255, 120), C(255, 120, 230) }
+	for k = 0, 19 do
+		local x = -(BASE_W + 4) / 2 + k * (BASE_W + 4) / 19
+		local sag = math.sin((k % 5) / 4 * math.pi) * 0.8
+		part({ Name = "StringLight", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.7, CFrame = cf * CFrame.new(x, roofY - 1.3 - sag, -(BASE_D + 6) / 2 + 0.3), Color = bulbColors[k % #bulbColors + 1], Material = M.Neon, CanCollide = false, Parent = model })
+	end
+	-- jardin devant : massifs, petits sapins/arbustes et lanternes sur pied
+	for _, side in { -1, 1 } do
+		local bed = cf * CFrame.new(side * (DOOR_W / 2 + 8), 0.6, -BASE_D / 2 - 4)
+		part({ Name = "GardenBed", Size = Vector3.new(12, 1.2, 6), CFrame = bed, Color = darkWood, Material = M.WoodPlanks, Parent = model })
+		part({ Name = "Soil", Size = Vector3.new(11.2, 0.2, 5.2), CFrame = bed * CFrame.new(0, 0.6, 0), Color = WINTER and C(245, 248, 255) or C(90, 60, 40), Material = WINTER and M.Snow or M.Ground, Parent = model })
+		flowers(bed * CFrame.new(0, 0.2, -1.2), 10, true)
+		part({ Name = "Shrub", Shape = Enum.PartType.Ball, Size = Vector3.one * 4.2, CFrame = bed * CFrame.new(side * 3.5, 2.4, 1), Color = C(60, 150, 80), Material = M.Grass, CanCollide = false, Parent = model })
+		if WINTER then
+			part({ Name = "SnowCap", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.4, CFrame = bed * CFrame.new(side * 3.5, 3.4, 1), Color = C(250, 252, 255), Material = M.Snow, CanCollide = false, Parent = model })
+		end
+		local post = cf * CFrame.new(side * (DOOR_W / 2 + 1.5), 0, -BASE_D / 2 - 9)
+		part({ Name = "LampPost", Size = Vector3.new(0.6, 6, 0.6), CFrame = post * CFrame.new(0, 3, 0), Color = darkWood, Material = M.Metal, Parent = model })
+		local lb = part({ Name = "LampGlow", Size = Vector3.new(1.4, 1.6, 1.4), CFrame = post * CFrame.new(0, 6.6, 0), Color = C(255, 210, 140), Material = M.Neon, CanCollide = false, Parent = model })
+		light(lb, C(255, 200, 130), 14, 1.2)
 	end
 
 	-- porte : encadrement + barrière laser
@@ -407,15 +521,15 @@ local function buildBase(index, center, parent)
 		Parent = model,
 	})
 	local lasers = {}
-	for k = 1, 6 do
-		table.insert(lasers, part({ Name = "Laser", Size = Vector3.new(DOOR_W, 0.25, 0.25), CFrame = cf * CFrame.new(0, 1 + k * 2.4, -BASE_D / 2), Color = C(255, 30, 50), Material = M.Neon, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, Parent = model }))
+	for k = 1, 7 do
+		table.insert(lasers, part({ Name = "Laser", Size = Vector3.new(DOOR_W, 0.25, 0.25), CFrame = cf * CFrame.new(0, 1 + k * 2.6, -BASE_D / 2), Color = C(255, 30, 50), Material = M.Neon, Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, Parent = model }))
 	end
 
 	-- enseigne
-	local sign = part({ Name = "Sign", Size = Vector3.new(DOOR_W + 8, 4.5, 1), CFrame = cf * CFrame.new(0, WALL_H + 4.2, -BASE_D / 2 - 0.6), Color = C(35, 30, 45), Parent = model })
-	part({ Name = "SignFrame", Size = Vector3.new(DOOR_W + 9, 5.5, 0.8), CFrame = cf * CFrame.new(0, WALL_H + 4.2, -BASE_D / 2 - 0.2), Color = accent, Material = M.Neon, Parent = model })
+	local sign = part({ Name = "Sign", Size = Vector3.new(DOOR_W + 8, 4.5, 1), CFrame = cf * CFrame.new(0, WALL_H + 5.4, -BASE_D / 2 - 3.6), Color = C(35, 30, 45), Parent = model })
+	part({ Name = "SignFrame", Size = Vector3.new(DOOR_W + 9, 5.5, 0.8), CFrame = cf * CFrame.new(0, WALL_H + 5.4, -BASE_D / 2 - 3.2), Color = accent, Material = M.Neon, Parent = model })
 	local signLabel = surfaceText(sign, Enum.NormalId.Front, "Free Base", C(255, 255, 255))
-	local statusPart = part({ Name = "Status", Size = Vector3.new(DOOR_W, 2.4, 0.5), CFrame = cf * CFrame.new(0, WALL_H + 0.3, -BASE_D / 2 - 1), Color = C(25, 25, 32), Parent = model })
+	local statusPart = part({ Name = "Status", Size = Vector3.new(DOOR_W, 2.4, 0.5), CFrame = cf * CFrame.new(0, WALL_H - 1.4, -BASE_D / 2 - 1), Color = C(25, 25, 32), Parent = model })
 	local statusLabel = surfaceText(statusPart, Enum.NormalId.Front, "OPEN", C(120, 255, 120))
 
 	-- bouton de verrouillage

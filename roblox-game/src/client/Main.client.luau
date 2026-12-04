@@ -144,20 +144,61 @@ local function toggle(name)
 	end
 end
 
--- Boutique
+-- ============================================================
+--  BOUTIQUE (grande, avec onglets) : Upgrades ($ du jeu), Crates,
+--  Boosts, Passes, Noël
+-- ============================================================
 local shop = panel("Shop", "SHOP", Color3.fromRGB(255, 215, 0))
-local shopList = new("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -70), Position = UDim2.new(0, 12, 0, 60), BackgroundTransparency = 1, ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = shop }, {
-	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+shop.Size = UDim2.new(0.86, 0, 0.8, 0)
+shop:FindFirstChildOfClass("UISizeConstraint").MaxSize = Vector2.new(820, 560)
+new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(60, 45, 110), Color3.fromRGB(25, 25, 45)), Parent = shop })
+
+local tabBar = new("Frame", { Size = UDim2.new(1, -24, 0, 44), Position = UDim2.new(0, 12, 0, 58), BackgroundTransparency = 1, Parent = shop }, {
+	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
-local function shopItem(order, item, isPass)
-	local bg = isPass and Color3.fromRGB(70, 50, 110) or Color3.fromRGB(45, 75, 60)
-	if item.Festive then
-		bg = Color3.fromRGB(170, 25, 40)
+local pages = {}
+local tabButtons = {}
+local function showTab(name)
+	for n, pg in pages do
+		pg.Visible = n == name
+		tabButtons[n].BackgroundTransparency = n == name and 0 or 0.45
 	end
-	local row = new("Frame", { Size = UDim2.new(1, -10, 0, 64), BackgroundColor3 = bg, LayoutOrder = order, Parent = shopList }, { corner(12), item.Festive and stroke(Color3.fromRGB(255, 255, 255), 2) or nil })
-	text({ Size = UDim2.new(0.62, 0, 0.55, 0), Position = UDim2.new(0, 10, 0, 4), Text = item.Name, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
-	text({ Size = UDim2.new(0.62, 0, 0.35, 0), Position = UDim2.new(0, 10, 0.58, 0), Text = item.Desc, TextColor3 = Color3.fromRGB(210, 210, 210), Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left, TextStrokeTransparency = 1, Parent = row })
-	button({ Size = UDim2.new(0.3, 0, 0, 46), Position = UDim2.new(0.68, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Text = "R$ " .. item.Price, BackgroundColor3 = Color3.fromRGB(60, 200, 90), Parent = row }, function()
+end
+local function tab(order, name, label, color)
+	local pg = new("ScrollingFrame", {
+		Size = UDim2.new(1, -24, 1, -118), Position = UDim2.new(0, 12, 0, 108), BackgroundTransparency = 1,
+		ScrollBarThickness = 8, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Visible = false, Parent = shop,
+	}, {
+		new("UIGridLayout", { CellSize = UDim2.new(0.5, -8, 0, 150), CellPadding = UDim2.new(0, 8, 0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+		new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 12) }),
+	})
+	pages[name] = pg
+	tabButtons[name] = button({ Size = UDim2.new(0.19, -5, 1, 0), Text = label, BackgroundColor3 = color, LayoutOrder = order, Parent = tabBar }, function()
+		showTab(name)
+	end)
+	return pg
+end
+
+local function card(pg, order, title, desc, color, badge)
+	local c = new("Frame", { BackgroundColor3 = color, LayoutOrder = order, Parent = pg }, {
+		corner(14),
+		stroke(color:Lerp(Color3.new(1, 1, 1), 0.5), 3),
+		new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 170)) }),
+	})
+	local titleLabel = text({ Size = UDim2.new(1, -16, 0, 32), Position = UDim2.new(0, 8, 0, 6), Text = title, TextXAlignment = Enum.TextXAlignment.Left, Parent = c })
+	text({ Size = UDim2.new(1, -16, 0, 38), Position = UDim2.new(0, 8, 0, 38), Text = desc, Font = Enum.Font.GothamBold, TextColor3 = Color3.fromRGB(240, 240, 240), TextStrokeTransparency = 0.5, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, Parent = c })
+	if badge then
+		local b = text({ Size = UDim2.new(0, 110, 0, 26), Position = UDim2.new(1, -6, 0, -8), AnchorPoint = Vector2.new(1, 0), Text = badge, BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(255, 50, 80), Rotation = 6, ZIndex = 3, Parent = c }, nil)
+		corner(8).Parent = b
+		new("UIPadding", { PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3), PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), Parent = b })
+		CollectionService:AddTag(b, "ShopBadge")
+	end
+	return c, titleLabel
+end
+
+local function robuxCard(pg, order, item, isPass, color)
+	local c = card(pg, order, item.Name, item.Desc, color, item.Badge)
+	button({ Size = UDim2.new(1, -16, 0, 50), Position = UDim2.new(0, 8, 1, -58), Text = "R$ " .. item.Price, BackgroundColor3 = Color3.fromRGB(40, 200, 90), Parent = c }, function()
 		if item.Id == 0 then
 			toast("Coming soon!", Color3.fromRGB(255, 200, 80))
 			return
@@ -169,28 +210,86 @@ local function shopItem(order, item, isPass)
 		end
 	end)
 end
-local order = 0
+
+-- Onglet AMÉLIORATIONS (argent du jeu)
+local upPage = tab(1, "Upgrades", "UPGRADES", Color3.fromRGB(60, 190, 90))
+local upgradeWidgets = {}
+for i, u in Config.Upgrades do
+	local c, titleLabel = card(upPage, i, u.Name, u.Desc, u.Color)
+	local barBg = new("Frame", { Size = UDim2.new(1, -16, 0, 12), Position = UDim2.new(0, 8, 0, 78), BackgroundColor3 = Color3.fromRGB(20, 20, 30), Parent = c }, { corner(6) })
+	local bar = new("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = Color3.fromRGB(255, 230, 80), Parent = barBg }, { corner(6) })
+	local btn
+	btn = button({ Size = UDim2.new(1, -16, 0, 46), Position = UDim2.new(0, 8, 1, -54), Text = "...", BackgroundColor3 = Color3.fromRGB(40, 200, 90), Parent = c }, function()
+		local ok, msg = Remotes.BuyUpgrade:InvokeServer(u.Key)
+		toast(msg, ok and Color3.fromRGB(110, 255, 110) or Color3.fromRGB(255, 120, 120))
+	end)
+	upgradeWidgets[u.Key] = { Bar = bar, Button = btn, Title = titleLabel }
+end
+local function refreshUpgrades()
+	local levels = state.Upgrades or {}
+	for _, u in Config.Upgrades do
+		local w = upgradeWidgets[u.Key]
+		local lvl = levels[u.Key] or 0
+		w.Title.Text = u.Name .. "  Lv " .. lvl .. "/" .. u.Max
+		w.Bar.Size = UDim2.new(lvl / u.Max, 0, 1, 0)
+		if lvl >= u.Max then
+			w.Button.Text = "MAX"
+			w.Button.BackgroundColor3 = Color3.fromRGB(120, 120, 130)
+		else
+			local cost = Config.UpgradeCost(u.Key, lvl)
+			w.Button.Text = "UPGRADE  " .. Util.Money(cost)
+			w.Button.BackgroundColor3 = state.Cash >= cost and Color3.fromRGB(40, 200, 90) or Color3.fromRGB(150, 70, 70)
+		end
+	end
+end
+
+-- Onglet CAISSES
+local cratePage = tab(2, "Crates", "CRATES", Color3.fromRGB(255, 120, 40))
+robuxCard(cratePage, 1, Config.DevProducts.MythicCrate, false, Color3.fromRGB(200, 40, 70))
+robuxCard(cratePage, 2, Config.DevProducts.GodCrate, false, Color3.fromRGB(230, 150, 30))
+robuxCard(cratePage, 3, Config.DevProducts.SecretCrate, false, Color3.fromRGB(40, 40, 50))
+robuxCard(cratePage, 4, Config.DevProducts.LuckyGoober, false, Color3.fromRGB(140, 60, 220))
+
+-- Onglet BOOSTS
+local boostPage = tab(3, "Boosts", "BOOSTS", Color3.fromRGB(60, 150, 255))
+local boostOrder = 0
+for _, key in { "AdminAbuse", "ServerLuck", "CashBoost", "CashLarge", "CashMedium", "CashSmall", "InstantLock" } do
+	boostOrder += 1
+	robuxCard(boostPage, boostOrder, Config.DevProducts[key], false, key == "AdminAbuse" and Color3.fromRGB(210, 30, 40) or Color3.fromRGB(40, 110, 200))
+end
+
+-- Onglet PASSES
+local passPage = tab(4, "Passes", "PASSES", Color3.fromRGB(170, 80, 255))
+local passOrder = 0
+for _, key in { "TripleCash", "DoubleCash", "LuckyHands", "VIP", "ExtraSlots", "FastWalk" } do
+	passOrder += 1
+	robuxCard(passPage, passOrder, Config.GamePasses[key], true, Color3.fromRGB(110, 50, 190))
+end
+
+-- Onglet NOËL
 local CHRISTMAS = Config.IsChristmas()
 if CHRISTMAS then
-	order += 1
-	text({ Size = UDim2.new(1, -10, 0, 34), Text = "CHRISTMAS LIMITED!", TextColor3 = Color3.fromRGB(255, 90, 90), LayoutOrder = order, Parent = shopList })
-	order += 1
-	shopItem(order, Config.GamePasses.FestivePass, true)
+	local xmasPage = tab(0, "Xmas", "XMAS", Color3.fromRGB(220, 40, 50))
+	robuxCard(xmasPage, 1, Config.GamePasses.FestivePass, true, Color3.fromRGB(190, 25, 40))
+	local xo = 1
 	for _, key in { "ChristmasBundle", "ChristmasPresent", "Snowstorm", "FrozenTouch" } do
-		order += 1
-		shopItem(order, Config.DevProducts[key], false)
+		xo += 1
+		robuxCard(xmasPage, xo, Config.DevProducts[key], false, Color3.fromRGB(30, 140, 70))
 	end
-	order += 1
-	text({ Size = UDim2.new(1, -10, 0, 34), Text = "ALL YEAR", TextColor3 = Color3.fromRGB(255, 215, 0), LayoutOrder = order, Parent = shopList })
 end
-for _, key in { "DoubleCash", "VIP", "ExtraSlots", "FastWalk" } do
-	order += 1
-	shopItem(order, Config.GamePasses[key], true)
-end
-for _, key in { "ServerLuck", "LuckyGoober", "CashSmall", "CashMedium", "CashLarge", "InstantLock" } do
-	order += 1
-	shopItem(order, Config.DevProducts[key], false)
-end
+showTab("Upgrades")
+
+-- badges qui pulsent
+RunService.Heartbeat:Connect(function()
+	if not shop.Visible then
+		return
+	end
+	local k = 6 + math.sin(os.clock() * 6) * 4
+	for _, b in CollectionService:GetTagged("ShopBadge") do
+		b.Rotation = k
+	end
+	refreshUpgrades()
+end)
 
 -- Rebirth
 local rebirthPanel = panel("Rebirth", "REBIRTH", Color3.fromRGB(255, 120, 255))
@@ -344,6 +443,9 @@ RunService.RenderStepped:Connect(function(dt)
 	local weather = Config.Weathers[workspace:GetAttribute("Weather") or ""]
 	if now < weatherEnd and weather then
 		table.insert(parts, weather.Title .. " " .. Util.Time(weatherEnd - now))
+	end
+	if Config.IsNightAt(now) then
+		table.insert(parts, "NIGHT LUCK x" .. Config.NightLuck .. " " .. Util.Time(Config.NextPhaseIn(now)))
 	end
 	local abuseEnd = workspace:GetAttribute("AdminAbuseEndsAt") or 0
 	if now < abuseEnd then
@@ -640,7 +742,6 @@ end)
 --  MÉTÉO : ambiance visuelle (locale)
 -- ============================================================
 local Lighting = game:GetService("Lighting")
-local baseClock = Lighting.ClockTime
 local grade = new("ColorCorrectionEffect", { Name = "WeatherGrade", Parent = Lighting })
 local weatherPart = new("Part", { Name = "WeatherEmitter", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(180, 1, 180), Parent = workspace.CurrentCamera })
 local weatherFx = new("ParticleEmitter", {
@@ -669,19 +770,59 @@ RunService.RenderStepped:Connect(function()
 		weatherFx.Rate = 120
 		weatherFx.Color = ColorSequence.new(Color3.fromRGB(255, 140, 30), Color3.fromRGB(255, 40, 0))
 		goal = { TintColor = Color3.fromRGB(255, 205, 180), Saturation = 0.2, Contrast = 0.1 }
-		TweenService:Create(Lighting, TweenInfo.new(3), { ClockTime = 18.2 }):Play()
 	elseif w == "GalaxyNight" then
 		weatherFx.Rate = 90
 		weatherFx.Color = ColorSequence.new(Color3.fromRGB(200, 150, 255), Color3.fromRGB(120, 220, 255))
 		goal = { TintColor = Color3.fromRGB(210, 190, 255), Saturation = 0.3, Contrast = 0.15 }
-		TweenService:Create(Lighting, TweenInfo.new(3), { ClockTime = 0.5 }):Play()
 	elseif w == "Snowstorm" then
 		weatherFx.Rate = 0 -- la neige de Noël s'en charge
 		goal = { TintColor = Color3.fromRGB(225, 235, 255), Saturation = -0.1, Contrast = 0 }
 	else
 		weatherFx.Rate = 0
 		goal = { TintColor = Color3.new(1, 1, 1), Saturation = 0, Contrast = 0 }
-		TweenService:Create(Lighting, TweenInfo.new(3), { ClockTime = baseClock }):Play()
 	end
 	TweenService:Create(grade, TweenInfo.new(3), goal):Play()
+end)
+
+-- ============================================================
+--  CYCLE JOUR / NUIT (calculé depuis l'heure du serveur : tout le monde
+--  voit le même ciel). Lava Rain = coucher de soleil, Galaxy Night = nuit.
+-- ============================================================
+local shownClock = nil
+local sky = Lighting:FindFirstChildOfClass("Sky")
+RunService.RenderStepped:Connect(function(dt)
+	local now = workspace:GetServerTimeNow()
+	local target = Config.ClockAt(now)
+	if currentWeather == "LavaRain" then
+		target = 18.2
+	elseif currentWeather == "GalaxyNight" then
+		target = 0.5
+	end
+	if not shownClock then
+		shownClock = target
+	end
+	-- on avance vers la cible par le chemin le plus court (24h circulaires)
+	local diff = (target - shownClock + 12) % 24 - 12
+	local step = math.clamp(diff, -dt * 3, dt * 3)
+	if math.abs(diff) < 0.5 then
+		step = diff
+	end
+	shownClock = (shownClock + step) % 24
+	Lighting.ClockTime = shownClock
+	-- la nuit reste lisible (pas tout noir) et bleutée
+	local night = (shownClock >= 19 or shownClock < 6)
+	local k = night and 1 or 0
+	if shownClock >= 18 and shownClock < 19 then
+		k = shownClock - 18
+	elseif shownClock >= 6 and shownClock < 7 then
+		k = 7 - shownClock
+	end
+	Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 165):Lerp(Color3.fromRGB(95, 105, 160), k)
+	Lighting.Ambient = Color3.fromRGB(70, 70, 80):Lerp(Color3.fromRGB(60, 65, 105), k)
+	Lighting.ExposureCompensation = 0.25 * k
+	if sky then
+		sky.StarCount = 3000
+	else
+		sky = Lighting:FindFirstChildOfClass("Sky")
+	end
 end)

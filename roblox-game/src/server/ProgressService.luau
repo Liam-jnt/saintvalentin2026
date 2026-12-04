@@ -43,6 +43,32 @@ function ProgressService.CreateLeaderstats(player)
 	updateLeaderstats(player)
 end
 
+function ProgressService.Level(player, key): number
+	local data = S.Data.Get(player)
+	return data and data.Upgrades and data.Upgrades[key] or 0
+end
+
+local function buyUpgrade(player, key)
+	local data = S.Data.Get(player)
+	local u = Config.UpgradeByKey[key]
+	if not data or not u then
+		return false, "?"
+	end
+	local lvl = data.Upgrades[key] or 0
+	if lvl >= u.Max then
+		return false, "MAX level!"
+	end
+	local cost = Config.UpgradeCost(key, lvl)
+	if not ProgressService.SpendCash(player, cost) then
+		return false, "You need " .. Util.Money(cost)
+	end
+	data.Upgrades[key] = lvl + 1
+	if key == "Speed" then
+		S.Steal.UpdateSpeed(player)
+	end
+	return true, u.Name .. " -> Level " .. (lvl + 1) .. "!"
+end
+
 function ProgressService.GetMultiplier(player): number
 	local data = S.Data.Get(player)
 	if not data then
@@ -54,6 +80,13 @@ function ProgressService.GetMultiplier(player): number
 	end
 	if S.Monetization.OwnsPass(player, "VIP") then
 		m *= 1 + Config.VipCashBonus
+	end
+	if S.Monetization.OwnsPass(player, "TripleCash") then
+		m *= 3
+	end
+	m *= 1 + ProgressService.Level(player, "Cash") * Config.UpgradeByKey.Cash.Per
+	if (data.BoostEndsAt or 0) > os.time() then
+		m *= 2
 	end
 	m *= 1 + math.min((friendCount[player] or 0) * Config.FriendBonusPerFriend, Config.FriendBonusMax)
 	m *= S.Event.GetCashMult()
@@ -170,7 +203,8 @@ function ProgressService.OnJoin(player)
 			for _, g in data.Goobers do
 				perSec += Factory.GetIncome(g.Id, g.Mut)
 			end
-			local earned = math.floor(perSec * (1 + data.Rebirths * Config.RebirthBonus) * away * Config.OfflineRate)
+			local rate = Config.OfflineRate + (data.Upgrades.Offline or 0) * Config.UpgradeByKey.Offline.Per
+			local earned = math.floor(perSec * (1 + data.Rebirths * Config.RebirthBonus) * away * rate)
 			if earned > 0 then
 				ProgressService.AddCash(player, earned)
 				task.delay(4, function()
@@ -190,6 +224,7 @@ end
 function ProgressService.Start()
 	S.Remotes.Rebirth.OnServerInvoke = rebirth
 	S.Remotes.ClaimDaily.OnServerInvoke = claimDaily
+	S.Remotes.BuyUpgrade.OnServerInvoke = buyUpgrade
 
 	-- Envoie l'état au HUD de chaque joueur
 	task.spawn(function()
@@ -211,6 +246,8 @@ function ProgressService.Start()
 						DailyAvailable = available,
 						DailyStreak = nextStreak,
 						DailyWait = wait,
+						Upgrades = data.Upgrades,
+						BoostLeft = math.max(0, (data.BoostEndsAt or 0) - os.time()),
 					})
 				end
 			end

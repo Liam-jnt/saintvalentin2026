@@ -106,12 +106,7 @@ local function decorate()
 	deco.Parent = workspace
 
 	-- sol enneigé (terrain)
-	local region = Region3.new(Vector3.new(-304, -20, -224), Vector3.new(304, 8, 224)):ExpandToGrid(4)
-	for _, mat in { Enum.Material.Grass, Enum.Material.Ground, Enum.Material.Sand } do
-		pcall(function()
-			workspace.Terrain:ReplaceMaterial(region, 4, mat, Enum.Material.Snow)
-		end)
-	end
+	-- (la neige au sol est posée par World quand c'est l'hiver)
 	-- arbres et buissons enneigés, rails façon sucre d'orge
 	if map then
 		for _, d in map:GetDescendants() do
@@ -127,7 +122,6 @@ local function decorate()
 			end
 		end
 	end
-	Lighting.ClockTime = 17.2
 	Lighting.OutdoorAmbient = Color3.fromRGB(150, 160, 190)
 
 	-- grand sapin entre le tapis et les bases du sud
@@ -156,7 +150,15 @@ local function decorate()
 			CollectionService:AddTag(bulb, "XmasLight")
 		end
 		-- bonnet de Noël sur le panneau
-		part({ Name = "Snow", Size = Vector3.new(57, 0.6, 51), CFrame = cf * CFrame.new(0, 18.7, 0), Color = WHITE, Material = Enum.Material.Snow, CanCollide = false, Parent = deco })
+		-- neige sur le rebord du toit (la verrière reste transparente)
+		for _, r in {
+			{ Vector3.new(62, 0.5, 7), Vector3.new(0, 22.45, -25) },
+			{ Vector3.new(62, 0.5, 7), Vector3.new(0, 22.45, 25) },
+			{ Vector3.new(7, 0.5, 42), Vector3.new(-27.5, 22.45, 0) },
+			{ Vector3.new(7, 0.5, 42), Vector3.new(27.5, 22.45, 0) },
+		} do
+			part({ Name = "Snow", Size = r[1], CFrame = cf * CFrame.new(r[2]), Color = WHITE, Material = Enum.Material.Snow, CanCollide = false, Parent = deco })
+		end
 	end
 
 	-- bonhommes de neige près du spawn

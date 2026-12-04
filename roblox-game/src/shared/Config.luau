@@ -110,6 +110,9 @@ Config.Rarities = {
 	{ Name = "Secret", Color = Color3.fromRGB(255, 255, 255), Weight = 0.12, Size = 6.0, Order = 7, Gradient = "Secret" },
 	-- OG : ~1 chance sur 1 000 000 par apparition. Quasiment impossible.
 	{ Name = "OG", Color = Color3.fromRGB(255, 255, 255), Weight = 0.0015, Size = 7.0, Order = 8, Gradient = "OG" },
+	-- CELESTIAL : ~1 sur 5 millions. INFINITY : ~1 sur 50 millions (le Graal)
+	{ Name = "Celestial", Color = Color3.fromRGB(255, 255, 255), Weight = 0.0003, Size = 7.6, Order = 9, Gradient = "Celestial" },
+	{ Name = "Infinity", Color = Color3.fromRGB(255, 255, 255), Weight = 0.00003, Size = 8.3, Order = 10, Gradient = "Infinity" },
 	-- Rareté de Noël : n'apparaît que pendant l'événement
 	{ Name = "Festive", Color = Color3.fromRGB(255, 60, 60), Weight = 30, Size = 4.2, Order = 5, Holiday = true, Gradient = "Festive" },
 }
@@ -123,6 +126,8 @@ Config.Gradients = {
 	Rainbow = { Color3.fromRGB(255, 60, 60), Color3.fromRGB(255, 220, 60), Color3.fromRGB(60, 255, 120), Color3.fromRGB(60, 160, 255), Color3.fromRGB(200, 80, 255) },
 	Secret = { Color3.fromRGB(20, 20, 20), Color3.fromRGB(255, 255, 255), Color3.fromRGB(20, 20, 20) },
 	OG = { Color3.fromRGB(255, 215, 0), Color3.fromRGB(0, 255, 255), Color3.fromRGB(255, 0, 200), Color3.fromRGB(255, 215, 0) },
+	Celestial = { Color3.fromRGB(180, 250, 255), Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 150, 255), Color3.fromRGB(180, 250, 255) },
+	Infinity = { Color3.fromRGB(20, 0, 40), Color3.fromRGB(160, 60, 255), Color3.fromRGB(0, 255, 255), Color3.fromRGB(255, 215, 0), Color3.fromRGB(20, 0, 40) },
 	Festive = { Color3.fromRGB(230, 30, 45), Color3.fromRGB(255, 255, 255), Color3.fromRGB(30, 170, 70) },
 }
 
@@ -144,6 +149,26 @@ for _, m in Config.Mutations do
 end
 
 -- ------------------------------------------------------------
+-- AMÉLIORATIONS (achetées avec l'argent du jeu, permanentes)
+-- Coût = Base x Growth ^ niveau
+-- ------------------------------------------------------------
+Config.Upgrades = {
+	{ Key = "Cash", Name = "Cash Boost", Desc = "+20% income per level", Max = 30, Base = 1500, Growth = 2.4, Per = 0.2, Color = Color3.fromRGB(70, 200, 90) },
+	{ Key = "Golden", Name = "Golden Touch", Desc = "+2% chance a bought brainrot turns GOLD", Max = 15, Base = 25000, Growth = 2.8, Per = 0.02, Color = Color3.fromRGB(255, 190, 40) },
+	{ Key = "Speed", Name = "Sprint", Desc = "+1.5 walk speed per level", Max = 10, Base = 800, Growth = 3, Per = 1.5, Color = Color3.fromRGB(60, 170, 255) },
+	{ Key = "Lock", Name = "Stronger Lock", Desc = "+10s base lock per level", Max = 10, Base = 5000, Growth = 3, Per = 10, Color = Color3.fromRGB(230, 70, 90) },
+	{ Key = "Offline", Name = "Offline Earnings", Desc = "+10% offline income per level", Max = 7, Base = 10000, Growth = 3.5, Per = 0.1, Color = Color3.fromRGB(170, 90, 255) },
+}
+Config.UpgradeByKey = {}
+for _, u in Config.Upgrades do
+	Config.UpgradeByKey[u.Key] = u
+end
+function Config.UpgradeCost(key: string, level: number): number
+	local u = Config.UpgradeByKey[key]
+	return math.floor(u.Base * u.Growth ^ level)
+end
+
+-- ------------------------------------------------------------
 -- MONÉTISATION : crée ces Game Passes / Developer Products
 -- sur create.roblox.com puis colle les IDs ici (0 = désactivé)
 -- ------------------------------------------------------------
@@ -152,6 +177,8 @@ Config.GamePasses = {
 	VIP = { Id = 0, Name = "VIP", Desc = "+25% cash, auto-collect, VIP tag", Price = 299 },
 	ExtraSlots = { Id = 0, Name = "+5 Slots", Desc = "5 more brainrot slots in your base", Price = 149 },
 	FastWalk = { Id = 0, Name = "Speed Boots", Desc = "Run faster to steal & escape", Price = 99 },
+	TripleCash = { Id = 0, Name = "3x Cash", Desc = "TRIPLE income forever (stacks with 2x = x6!)", Price = 499, Badge = "BEST VALUE" },
+	LuckyHands = { Id = 0, Name = "Lucky Hands", Desc = "15% chance bought brainrots get Gold / Diamond / Rainbow", Price = 349, Badge = "HOT" },
 	-- NOËL
 	FestivePass = { Id = 0, Name = "Festive Pass", Desc = "Exclusive Golden Reindeer + x2 gifts + snow trail", Price = 349, Festive = true },
 }
@@ -163,6 +190,13 @@ Config.DevProducts = {
 	ServerLuck = { Id = 0, Name = "Server Luck x3", Desc = "x3 luck for EVERYONE for 10 min", Price = 149, Duration = 600 },
 	LuckyGoober = { Id = 0, Name = "Lucky Brainrot", Desc = "Instantly get an Epic or better", Price = 79 },
 	InstantLock = { Id = 0, Name = "Instant Lock", Desc = "Lock your base now, no cooldown", Price = 15 },
+	-- Caisses : un Brainrot garanti d'une rareté minimum
+	MythicCrate = { Id = 0, Name = "Mythic Crate", Desc = "Guaranteed MYTHIC or better!", Price = 199, MinOrder = 5, Crate = true },
+	GodCrate = { Id = 0, Name = "God Crate", Desc = "Guaranteed BRAINROT GOD or better!", Price = 599, MinOrder = 6, Crate = true, Badge = "POPULAR" },
+	SecretCrate = { Id = 0, Name = "Secret Crate", Desc = "Guaranteed SECRET... or OG?!", Price = 1999, MinOrder = 7, Crate = true, Badge = "INSANE" },
+	-- Boosts
+	CashBoost = { Id = 0, Name = "x2 Cash Boost", Desc = "Your income x2 for 30 minutes", Price = 49, Duration = 1800 },
+	AdminAbuse = { Id = 0, Name = "ADMIN ABUSE", Desc = "Start Admin Abuse for the WHOLE server (5 min)!", Price = 999, Duration = 300, Badge = "LEGENDARY" },
 	-- NOËL
 	ChristmasPresent = { Id = 0, Name = "Christmas Present", Desc = "A random Festive brainrot (Babbo chance!)", Price = 99, Festive = true },
 	Snowstorm = { Id = 0, Name = "Snowstorm", Desc = "x5 Festive spawns for EVERYONE for 10 min", Price = 199, Duration = 600, Festive = true },
@@ -193,6 +227,46 @@ function Config.IsChristmas(): boolean
 	end
 	local d = os.date("!*t")
 	return d.month == 12 or (d.month == 1 and d.day <= 6)
+end
+
+-- ------------------------------------------------------------
+-- HIVER (neige au sol) : "auto" = de décembre à février, true, false
+-- ------------------------------------------------------------
+Config.Winter = "auto"
+function Config.IsWinter(): boolean
+	if Config.Winter ~= "auto" then
+		return Config.Winter == true
+	end
+	local m = os.date("!*t").month
+	return m == 12 or m == 1 or m == 2 or Config.IsChristmas()
+end
+
+-- ------------------------------------------------------------
+-- CYCLE JOUR / NUIT
+-- Un cycle complet dure DayLength secondes (jour ~65%, nuit ~35%).
+-- La nuit : chance x NightLuck pour tout le serveur !
+-- ------------------------------------------------------------
+Config.DayLength = 720 -- 12 minutes
+Config.NightLuck = 2
+local DAY_PART = 0.65
+function Config.ClockAt(t: number): number
+	local p = (t / Config.DayLength) % 1
+	if p < DAY_PART then
+		return 7 + (p / DAY_PART) * 11.5 -- 7h -> 18h30
+	end
+	return (18.5 + ((p - DAY_PART) / (1 - DAY_PART)) * 12.5) % 24 -- 18h30 -> 7h
+end
+function Config.IsNightAt(t: number): boolean
+	local c = Config.ClockAt(t)
+	return c >= 19 or c < 6
+end
+-- secondes avant le prochain changement jour/nuit
+function Config.NextPhaseIn(t: number): number
+	local p = (t / Config.DayLength) % 1
+	local nightStart = (19 - 18.5) / 12.5 * (1 - DAY_PART) + DAY_PART
+	local nightEnd = (24 + 6 - 18.5) / 12.5 * (1 - DAY_PART) + DAY_PART
+	local target = (p < nightStart) and nightStart or ((p < nightEnd) and nightEnd or (1 + nightStart))
+	return (target - p) * Config.DayLength
 end
 
 return Config

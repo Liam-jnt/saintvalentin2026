@@ -30,12 +30,13 @@ local function setSpeed(player)
 	if not hum then
 		return
 	end
+	local bonus = S.Progress.Level(player, "Speed") * Config.UpgradeByKey.Speed.Per
 	if carrying[player] then
-		hum.WalkSpeed = Config.CarryWalkSpeed
+		hum.WalkSpeed = Config.CarryWalkSpeed + bonus * 0.5
 	elseif S.Monetization.OwnsPass(player, "FastWalk") then
-		hum.WalkSpeed = Config.FastWalkSpeed
+		hum.WalkSpeed = Config.FastWalkSpeed + bonus
 	else
-		hum.WalkSpeed = Config.DefaultWalkSpeed
+		hum.WalkSpeed = Config.DefaultWalkSpeed + bonus
 	end
 end
 StealService.UpdateSpeed = setSpeed

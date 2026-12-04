@@ -87,6 +87,47 @@ handlers.LuckyGoober = function(player)
 	return true
 end
 
+-- Caisses : Brainrot garanti (rareté minimum), sans les raretés de Noël
+local function crate(key)
+	local product = Config.DevProducts[key]
+	return function(player)
+		local id, mut = S.Event.Roll(product.MinOrder, true)
+		local Goobers = require(Shared.Goobers)
+		local Factory = require(script.Parent.GooberFactory)
+		local def = Goobers.ById[id]
+		local rarity = Config.RarityByName[def.Rarity]
+		local name = (mut ~= "Normal" and (mut .. " ") or "") .. def.Name
+		if S.Base.FreeSlot(player) then
+			S.Base.AddGoober(player, { Id = id, Mut = mut })
+		else
+			S.Progress.AddCash(player, Factory.GetPrice(id, mut))
+			S.Notify(player, "Base full - got its value in cash instead!", Color3.fromRGB(255, 230, 90))
+		end
+		local grad = Config.Gradients[rarity.Gradient or ""]
+		local color = grad and grad[1] or rarity.Color
+		S.Event.Hype(player.DisplayName .. " OPENED A " .. product.Name:upper() .. "!\n" .. name .. " (" .. def.Rarity .. ")", color, rarity.Order >= 7 and 3 or 2)
+		if rarity.Order >= Config.GlobalAnnounceOrder then
+			S.Event.Global(player.DisplayName .. " unboxed a " .. def.Rarity:upper() .. " " .. name .. "!", color)
+		end
+		return true
+	end
+end
+handlers.MythicCrate = crate("MythicCrate")
+handlers.GodCrate = crate("GodCrate")
+handlers.SecretCrate = crate("SecretCrate")
+
+handlers.CashBoost = function(player)
+	local data = S.Data.Get(player)
+	data.BoostEndsAt = math.max(data.BoostEndsAt or 0, os.time()) + Config.DevProducts.CashBoost.Duration
+	S.Notify(player, "x2 CASH BOOST active!", Color3.fromRGB(110, 255, 110))
+	return true
+end
+
+handlers.AdminAbuse = function(player)
+	S.Event.StartAdminAbuse(Config.DevProducts.AdminAbuse.Duration, player.DisplayName)
+	return true
+end
+
 handlers.InstantLock = function(player)
 	return S.Base.Lock(player, true)
 end
