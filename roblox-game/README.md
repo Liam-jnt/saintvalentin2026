@@ -82,6 +82,13 @@ rojo build -o GooberGrab.rbxl
 ```
 3. Ouvre `GooberGrab.rbxl` dans **Roblox Studio** → **Play** pour tester.
 
+### Option la plus simple : sans rien installer
+```bash
+cd roblox-game
+python3 build_place.py      # crée GooberGrab.rbxlx
+```
+Double-clique sur `GooberGrab.rbxlx` (ou Studio → File → Open), puis **Play**.
+
 ### Option B — sans Rojo (copier-coller dans Studio)
 Crée cette structure dans Studio, avec le contenu des fichiers :
 
