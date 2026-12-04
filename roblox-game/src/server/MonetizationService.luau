@@ -91,6 +91,13 @@ handlers.InstantLock = function(player)
 	return S.Base.Lock(player, true)
 end
 
+-- Produits de Noël (définis dans ChristmasService)
+for _, name in { "ChristmasPresent", "Snowstorm", "ChristmasBundle", "FrozenTouch" } do
+	handlers[name] = function(player)
+		return S.Christmas.Products[name](player)
+	end
+end
+
 local productById = {}
 for name, product in Config.DevProducts do
 	if product.Id ~= 0 then
@@ -143,6 +150,10 @@ function MonetizationService.Start()
 				owned[player] = owned[player] or {}
 				owned[player][name] = true
 				applyPassEffects(player)
+				if name == "FestivePass" then
+					S.Christmas.GrantPassReward(player)
+					S.Christmas.ApplyTrail(player)
+				end
 				S.Notify(player, pass.Name .. " unlocked! Thank you!", Color3.fromRGB(255, 215, 0))
 				S.NotifyAll(player.DisplayName .. " just bought " .. pass.Name .. "!", Color3.fromRGB(255, 215, 0))
 			end

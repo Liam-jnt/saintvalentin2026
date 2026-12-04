@@ -35,6 +35,8 @@ local function template()
 		LastOnline = 0,
 		Purchases = {}, -- [receiptId] = true (anti double-achat)
 		PurchaseOrder = {},
+		Advent = { Year = 0, Days = {} }, -- calendrier de l'Avent
+		ReindeerClaimed = false, -- Festive Pass
 	}
 end
 

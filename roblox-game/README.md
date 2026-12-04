@@ -38,6 +38,38 @@ Les achats sont sécurisés : un même reçu ne peut pas être crédité deux fo
 
 ---
 
+## 🎄 ÉVÉNEMENT DE NOËL « MERRY GOOBMAS » (inclus)
+
+Il s'active **automatiquement du 1er décembre au 6 janvier**. Réglage : `Config.Christmas.Mode` (`"auto"`, `true` ou `false`).
+
+**Ambiance**
+- Sol enneigé, **neige qui tombe**, grand **sapin** avec étoile et boules, petits sapins, bonshommes de neige
+- **Guirlandes qui clignotent** sur toutes les bases, toits enneigés, rails rouges façon sucre d'orge, panneau « MERRY GOOBMAS! »
+
+**Gameplay de Noël**
+- **7 Goobers de Noël** (nouvelle rareté *Festive*) : Snowgoob, Gingerbread Gus, Elfie Jingles, Rudolfo, Present Mimic, **Santa Goober** (très rare) et **Golden Reindeer** (exclusif au Festive Pass)
+- Nouvelle mutation **Frozen** (x3), seulement pendant l'événement
+- **Cadeaux qui tombent du ciel** toutes les 40 s : le premier qui les touche gagne de l'argent ou un Goober de Noël, ce qui fait courir tout le monde sur la map
+- **Calendrier de l'Avent** : une case par jour du 1er au 25 décembre. Les jours 6, 12, 18 et 24 donnent un Goober de Noël et **le 25 donne Santa Goober**. Les joueurs reviennent donc tous les jours.
+- Événement **Snowstorm** : les Goobers de Noël apparaissent 5 fois plus souvent
+
+**À vendre en Robux (Noël)**
+| Article | Type | Prix conseillé | Contenu |
+|---|---|---|---|
+| Festive Pass | Game Pass | 349 R$ | Golden Reindeer exclusif, cadeaux x2, traînée de neige |
+| Christmas Bundle | Produit | 499 R$ | 2 h de revenus et 3 Goobers de Noël |
+| Christmas Present | Produit | 99 R$ | Un Goober de Noël au hasard (avec une chance d'avoir Santa) |
+| Snowstorm | Produit | 199 R$ | Goobers de Noël x5 pour **tout le serveur** pendant 10 min, annoncé à tous |
+| Frozen Touch | Produit | 129 R$ | Ton meilleur Goober devient Frozen (x3) |
+
+Dans la boutique du jeu, ils apparaissent **en premier**, sur fond rouge, sous le titre « CHRISTMAS LIMITED! ». Crée-les sur create.roblox.com comme les autres articles et colle leurs IDs dans `Config.luau`.
+
+Commande admin : `/event snow` (lance une tempête de neige).
+
+**Idées de vidéos TikTok / Shorts pour Noël** : « J'ai ouvert le calendrier de l'Avent jusqu'au 25 pour avoir Santa Goober », « On s'est battus pour un cadeau tombé du ciel », « J'ai volé le Golden Reindeer d'un VIP ».
+
+---
+
 ## 🛠️ Installation (15 minutes)
 
 ### Option A — avec Rojo (recommandé)
@@ -72,7 +104,7 @@ Crée cette structure dans Studio, avec le contenu des fichiers :
 3. Tant qu'un ID vaut `0`, le bouton affiche « Coming soon ».
 
 ### Commandes admin (créateur du jeu, dans le chat)
-`/event luck` · `/event cash` · `/cash 1000000`
+`/event luck` · `/event cash` · `/event snow` · `/cash 1000000`
 
 ---
 
@@ -123,7 +155,8 @@ roblox-game/
     │   ├── StealService        vol + gifle (Slap)
     │   ├── ProgressService     argent, rebirth, daily, offline, bonus amis
     │   ├── MonetizationService game passes + produits Robux
-    │   ├── EventService        chance / événements
+    │   ├── EventService        chance / événements / tempête de neige
+    │   ├── ChristmasService    déco de Noël, cadeaux, calendrier de l'Avent, Festive Pass
     │   └── LeaderboardService  classement mondial
     └── client/   Main.client   HUD, boutique, notifications, effets
 ```

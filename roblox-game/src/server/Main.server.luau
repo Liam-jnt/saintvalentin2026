@@ -24,6 +24,7 @@ local Remotes = {
 	Knockback = remote("RemoteEvent", "Knockback"),
 	Rebirth = remote("RemoteFunction", "Rebirth"),
 	ClaimDaily = remote("RemoteFunction", "ClaimDaily"),
+	ClaimAdvent = remote("RemoteFunction", "ClaimAdvent"),
 }
 remotesFolder.Parent = ReplicatedStorage
 
@@ -39,6 +40,7 @@ local S = {
 	Monetization = require(script.Parent.MonetizationService),
 	Event = require(script.Parent.EventService),
 	Leaderboard = require(script.Parent.LeaderboardService),
+	Christmas = require(script.Parent.ChristmasService),
 }
 
 function S.Notify(player, text, color)
@@ -53,10 +55,11 @@ local bases, boardList = World.Build()
 S.Base.SetBases(bases)
 S.Leaderboard.SetBoard(boardList)
 
-for _, name in { "Data", "Event", "Monetization", "Progress", "Base", "Steal", "Conveyor", "Leaderboard" } do
+local SERVICES = { "Data", "Event", "Monetization", "Progress", "Base", "Steal", "Conveyor", "Leaderboard", "Christmas" }
+for _, name in SERVICES do
 	S[name].Init(S)
 end
-for _, name in { "Data", "Event", "Monetization", "Progress", "Base", "Steal", "Conveyor", "Leaderboard" } do
+for _, name in SERVICES do
 	S[name].Start()
 end
 
@@ -80,6 +83,8 @@ local function onChat(player, msg)
 		S.Event.StartLuck(Config.EventLuckMult, Config.EventDuration)
 	elseif cmd == "/event" and args[2] == "cash" then
 		S.Event.StartCash(Config.EventCashMult, Config.EventDuration)
+	elseif cmd == "/event" and args[2] == "snow" then
+		S.Event.StartSnowstorm(Config.EventDuration)
 	elseif cmd == "/cash" and tonumber(args[2]) then
 		S.Progress.AddCash(player, tonumber(args[2]))
 		S.Notify(player, "+" .. Util.Money(tonumber(args[2])), Color3.fromRGB(110, 255, 110))
@@ -97,6 +102,7 @@ local function onCharacter(player, char)
 		if hrp then
 			task.wait()
 			char:PivotTo(base.SpawnCFrame)
+			S.Christmas.ApplyTrail(player)
 		end
 	end
 end
@@ -119,6 +125,7 @@ local function onPlayerAdded(player)
 		end
 	end
 	S.Progress.OnJoin(player)
+	S.Christmas.OnJoin(player)
 
 	player.Chatted:Connect(function(msg)
 		onChat(player, msg)

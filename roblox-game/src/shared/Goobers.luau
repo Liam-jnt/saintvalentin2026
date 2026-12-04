@@ -28,6 +28,14 @@ Goobers.List = {
 	{ Id = "grandgloop", Name = "Grand Gloop", Rarity = "Mythic", Price = 70000000, Income = 320000, Color = Color3.fromRGB(0, 200, 140), Ears = true },
 	-- Secret
 	{ Id = "gooberking", Name = "The Goober King", Rarity = "Secret", Price = 300000000, Income = 1200000, Color = Color3.fromRGB(255, 215, 0), Hat = Color3.fromRGB(180, 0, 255) },
+	-- FESTIVE (Noël) — Weight = chance relative dans la rareté, 0 = jamais sur le tapis
+	{ Id = "snowgoob", Name = "Snowgoob", Rarity = "Festive", Price = 50000, Income = 600, Color = Color3.fromRGB(250, 250, 255), Hat = Color3.fromRGB(220, 30, 40), Weight = 1 },
+	{ Id = "gingergus", Name = "Gingerbread Gus", Rarity = "Festive", Price = 250000, Income = 2600, Color = Color3.fromRGB(170, 100, 50), Weight = 1 },
+	{ Id = "elfiejingles", Name = "Elfie Jingles", Rarity = "Festive", Price = 900000, Income = 8000, Color = Color3.fromRGB(60, 200, 90), Ears = true, Hat = Color3.fromRGB(30, 140, 50), Weight = 0.8 },
+	{ Id = "rudolfo", Name = "Rudolfo", Rarity = "Festive", Price = 4000000, Income = 30000, Color = Color3.fromRGB(140, 90, 50), Ears = true, Weight = 0.5 },
+	{ Id = "presentmimic", Name = "Present Mimic", Rarity = "Festive", Price = 15000000, Income = 95000, Color = Color3.fromRGB(220, 30, 50), Hat = Color3.fromRGB(255, 215, 0), Weight = 0.25 },
+	{ Id = "santagoober", Name = "Santa Goober", Rarity = "Festive", Price = 120000000, Income = 600000, Color = Color3.fromRGB(230, 30, 40), Hat = Color3.fromRGB(255, 255, 255), Weight = 0.04 },
+	{ Id = "goldenreindeer", Name = "Golden Reindeer", Rarity = "Festive", Price = 40000000, Income = 200000, Color = Color3.fromRGB(255, 200, 40), Ears = true, Weight = 0 },
 	{ Id = "glitchy", Name = "Glitchy", Rarity = "Secret", Price = 1000000000, Income = 3500000, Color = Color3.fromRGB(30, 255, 60), Ears = true },
 }
 

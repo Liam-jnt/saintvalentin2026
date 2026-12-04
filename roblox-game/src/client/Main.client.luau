@@ -148,7 +148,11 @@ local shopList = new("ScrollingFrame", { Size = UDim2.new(1, -24, 1, -70), Posit
 	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 local function shopItem(order, item, isPass)
-	local row = new("Frame", { Size = UDim2.new(1, -10, 0, 64), BackgroundColor3 = isPass and Color3.fromRGB(70, 50, 110) or Color3.fromRGB(45, 75, 60), LayoutOrder = order, Parent = shopList }, { corner(12) })
+	local bg = isPass and Color3.fromRGB(70, 50, 110) or Color3.fromRGB(45, 75, 60)
+	if item.Festive then
+		bg = Color3.fromRGB(170, 25, 40)
+	end
+	local row = new("Frame", { Size = UDim2.new(1, -10, 0, 64), BackgroundColor3 = bg, LayoutOrder = order, Parent = shopList }, { corner(12), item.Festive and stroke(Color3.fromRGB(255, 255, 255), 2) or nil })
 	text({ Size = UDim2.new(0.62, 0, 0.55, 0), Position = UDim2.new(0, 10, 0, 4), Text = item.Name, TextXAlignment = Enum.TextXAlignment.Left, Parent = row })
 	text({ Size = UDim2.new(0.62, 0, 0.35, 0), Position = UDim2.new(0, 10, 0.58, 0), Text = item.Desc, TextColor3 = Color3.fromRGB(210, 210, 210), Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left, TextStrokeTransparency = 1, Parent = row })
 	button({ Size = UDim2.new(0.3, 0, 0, 46), Position = UDim2.new(0.68, 0, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), Text = "R$ " .. item.Price, BackgroundColor3 = Color3.fromRGB(60, 200, 90), Parent = row }, function()
@@ -164,6 +168,19 @@ local function shopItem(order, item, isPass)
 	end)
 end
 local order = 0
+local CHRISTMAS = Config.IsChristmas()
+if CHRISTMAS then
+	order += 1
+	text({ Size = UDim2.new(1, -10, 0, 34), Text = "CHRISTMAS LIMITED!", TextColor3 = Color3.fromRGB(255, 90, 90), LayoutOrder = order, Parent = shopList })
+	order += 1
+	shopItem(order, Config.GamePasses.FestivePass, true)
+	for _, key in { "ChristmasBundle", "ChristmasPresent", "Snowstorm", "FrozenTouch" } do
+		order += 1
+		shopItem(order, Config.DevProducts[key], false)
+	end
+	order += 1
+	text({ Size = UDim2.new(1, -10, 0, 34), Text = "ALL YEAR", TextColor3 = Color3.fromRGB(255, 215, 0), LayoutOrder = order, Parent = shopList })
+end
 for _, key in { "DoubleCash", "VIP", "ExtraSlots", "FastWalk" } do
 	order += 1
 	shopItem(order, Config.GamePasses[key], true)
@@ -192,10 +209,55 @@ local dailyButton = button({ Size = UDim2.new(0.7, 0, 0, 70), Position = UDim2.n
 	toast(msg, ok and Color3.fromRGB(110, 255, 110) or Color3.fromRGB(255, 120, 120))
 end)
 
+-- Calendrier de l'Avent
+local advent = panel("Advent", "ADVENT CALENDAR", Color3.fromRGB(255, 80, 80))
+local adventGrid = new("Frame", { Size = UDim2.new(1, -30, 0, 220), Position = UDim2.new(0, 15, 0, 60), BackgroundTransparency = 1, Parent = advent }, {
+	new("UIGridLayout", { CellSize = UDim2.new(0, 76, 0, 38), CellPadding = UDim2.new(0, 6, 0, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+local adventCells = {}
+for day = 1, 25 do
+	adventCells[day] = text({ Text = tostring(day), LayoutOrder = day, BackgroundTransparency = 0, BackgroundColor3 = Color3.fromRGB(60, 60, 80), Parent = adventGrid }, nil)
+	new("UICorner", { CornerRadius = UDim.new(0, 8), Parent = adventCells[day] })
+end
+local adventButton = button({ Size = UDim2.new(0.7, 0, 0, 56), Position = UDim2.new(0.15, 0, 1, -70), Text = "OPEN TODAY'S BOX", BackgroundColor3 = Color3.fromRGB(220, 40, 50), Parent = advent }, function()
+	local ok, msg = Remotes.ClaimAdvent:InvokeServer()
+	toast(msg, ok and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(255, 120, 120))
+end)
+local function refreshAdvent()
+	local today = player:GetAttribute("AdventDay") or 0
+	local claimed = {}
+	for _, d in string.split(player:GetAttribute("AdventClaimed") or "", ",") do
+		if tonumber(d) then
+			claimed[tonumber(d)] = true
+		end
+	end
+	for day, cell in adventCells do
+		local special = day == 25 or Config.Christmas.AdventGooberDays[day]
+		if claimed[day] then
+			cell.BackgroundColor3 = Color3.fromRGB(40, 150, 70)
+			cell.Text = "OK"
+		elseif day == today then
+			cell.BackgroundColor3 = Color3.fromRGB(230, 50, 60)
+			cell.Text = tostring(day) .. "!"
+		elseif today > 0 and day < today then
+			cell.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+			cell.Text = tostring(day)
+		else
+			cell.BackgroundColor3 = special and Color3.fromRGB(200, 160, 30) or Color3.fromRGB(70, 70, 95)
+			cell.Text = tostring(day)
+		end
+	end
+	adventButton.Text = today == 0 and "OPENS DEC 1" or (player:GetAttribute("AdventClaimedToday") and "COME BACK TOMORROW" or "OPEN TODAY'S BOX")
+end
+player:GetAttributeChangedSignal("AdventClaimed"):Connect(refreshAdvent)
+player:GetAttributeChangedSignal("AdventDay"):Connect(refreshAdvent)
+player:GetAttributeChangedSignal("AdventClaimedToday"):Connect(refreshAdvent)
+refreshAdvent()
+
 -- ------------------------------------------------------------
 -- Boutons à gauche
 -- ------------------------------------------------------------
-local side = new("Frame", { Size = UDim2.new(0, 120, 0, 330), Position = UDim2.new(0, 10, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Parent = gui }, {
+local side = new("Frame", { Size = UDim2.new(0, 120, 0, 420), Position = UDim2.new(0, 10, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), BackgroundTransparency = 1, Parent = gui }, {
 	new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
 })
 button({ Size = UDim2.new(1, 0, 0, 72), Text = "SHOP", BackgroundColor3 = Color3.fromRGB(255, 180, 0), LayoutOrder = 1, Parent = side }, function()
@@ -207,6 +269,11 @@ end)
 local dailySideButton = button({ Size = UDim2.new(1, 0, 0, 72), Text = "DAILY", BackgroundColor3 = Color3.fromRGB(60, 160, 255), LayoutOrder = 3, Parent = side }, function()
 	toggle("Daily")
 end)
+if CHRISTMAS then
+	button({ Size = UDim2.new(1, 0, 0, 72), Text = "ADVENT", BackgroundColor3 = Color3.fromRGB(220, 40, 50), LayoutOrder = 0, Parent = side }, function()
+		toggle("Advent")
+	end)
+end
 button({ Size = UDim2.new(1, 0, 0, 72), Text = "INVITE\n+10%", BackgroundColor3 = Color3.fromRGB(60, 200, 90), LayoutOrder = 4, Parent = side }, function()
 	local ok, can = pcall(function()
 		return SocialService:CanSendGameInviteAsync(player)
@@ -270,6 +337,10 @@ RunService.RenderStepped:Connect(function(dt)
 	local cashEnd = workspace:GetAttribute("CashEndsAt") or 0
 	if now < cashEnd then
 		table.insert(parts, "CASH x" .. (workspace:GetAttribute("CashMult") or 1) .. " " .. Util.Time(cashEnd - now))
+	end
+	local snowEnd = workspace:GetAttribute("SnowstormEndsAt") or 0
+	if now < snowEnd then
+		table.insert(parts, "SNOWSTORM " .. Util.Time(snowEnd - now))
 	end
 	if #parts > 0 then
 		eventBanner.Text = table.concat(parts, "  |  ")
@@ -349,3 +420,47 @@ Remotes.Knockback.OnClientEvent:Connect(function(velocity)
 		end
 	end)
 end)
+
+-- ------------------------------------------------------------
+-- NOËL : neige qui tombe + guirlandes qui clignotent
+-- ------------------------------------------------------------
+if CHRISTMAS then
+	local snowPart = new("Part", { Name = "SnowEmitter", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(160, 1, 160), Parent = workspace })
+	local snow = new("ParticleEmitter", {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Rate = 140,
+		Lifetime = NumberRange.new(6, 9),
+		Speed = NumberRange.new(6, 10),
+		EmissionDirection = Enum.NormalId.Bottom,
+		SpreadAngle = Vector2.new(15, 15),
+		Size = NumberSequence.new(0.35),
+		Color = ColorSequence.new(Color3.new(1, 1, 1)),
+		LightEmission = 0.4,
+		Acceleration = Vector3.new(1.5, 0, 0.5),
+		Parent = snowPart,
+	})
+	local camera = workspace.CurrentCamera
+	RunService.RenderStepped:Connect(function()
+		local cam = workspace.CurrentCamera or camera
+		snowPart.CFrame = CFrame.new(cam.CFrame.Position + Vector3.new(0, 45, 0))
+		-- plus de neige pendant une tempête
+		local storm = workspace:GetServerTimeNow() < (workspace:GetAttribute("SnowstormEndsAt") or 0)
+		snow.Rate = storm and 450 or 140
+	end)
+
+	local palette = { Color3.fromRGB(220, 30, 45), Color3.fromRGB(30, 200, 80), Color3.fromRGB(255, 205, 50), Color3.fromRGB(60, 120, 255), Color3.fromRGB(250, 250, 255) }
+	task.spawn(function()
+		local tick = 0
+		while true do
+			tick += 1
+			for i, light in CollectionService:GetTagged("XmasLight") do
+				light.Color = palette[((i + tick) % #palette) + 1]
+			end
+			task.wait(0.6)
+		end
+	end)
+
+	task.delay(5, function()
+		toast("MERRY GOOBMAS! Catch falling GIFTS & open the ADVENT calendar!", Color3.fromRGB(255, 90, 90))
+	end)
+end

@@ -81,7 +81,7 @@ local function spawnGoober()
 	table.insert(active, entry)
 
 	local rarity = Config.RarityByName[def.Rarity]
-	if rarity.Order >= 6 or mut == "Rainbow" then
+	if rarity.Order >= 6 or mut == "Rainbow" or (def.Rarity == "Festive" and (def.Weight or 1) <= 0.25) then
 		S.NotifyAll("A " .. def.Rarity:upper() .. " " .. def.Name .. " is on the conveyor!", rarity.Color)
 	end
 end
