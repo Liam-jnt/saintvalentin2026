@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lancer Goober Grab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: joyeux, simple, rassurant, pour un jeune créateur de jeu
+   IDEA: une carte de Noël / calendrier : chaque étape est une case à cocher qu'on ouvre
+   PICTURE: un Goober rond avec bonnet de Père Noël sous la neige, en SVG
+   COLOUR and TYPE: rouge sapin #c8202f dominant, vert #1d7a44 support, or #ffcf3f accent ; Fredoka + Nunito
+   LAYOUT: bandeau rouge (titre + Goober), puis une colonne d'étapes numérotées avec liens et cases */
+:root{color-scheme:light dark;--bg:light-dark(#fff8f2,#160c0e);--card:light-dark(#ffffff,#26161a);--ink:light-dark(#2a1215,#fbeff0);--soft:light-dark(#6b4a4e,#cfb5b9);--red:#c8202f;--green:#1d7a44;--gold:#ffcf3f;--line:light-dark(#f0dcd6,#3c2328)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.hero{background:var(--red);color:#fff;position:relative;overflow:hidden}
+.hero .in{max-width:1100px;margin:auto;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:center}
+h1{font:700 clamp(34px,6vw,52px)/1.05 Fredoka,sans-serif;margin:0 0 14px;text-wrap:balance}
+.hero p{margin:0 0 10px;font-size:18px;max-width:34em}
+.badge{display:inline-block;background:var(--gold);color:#3a2600;font:700 15px Fredoka,sans-serif;padding:6px 14px;border-radius:99px;margin-bottom:14px}
+.pic{aspect-ratio:1;max-height:360px;width:100%}
+.flake{animation:fall linear infinite}
+@keyframes fall{from{transform:translateY(-20px)}to{transform:translateY(420px)}}
+@media(prefers-reduced-motion:reduce){.flake{animation:none}}
+main{max-width:820px;margin:auto}
+.progress{display:flex;align-items:center;gap:12px;margin-bottom:22px;font-weight:700}
+.bar{flex:1;height:14px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--green);border-radius:99px;transition:width .3s}
+.step{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:20px 22px;margin-bottom:16px;display:grid;grid-template-columns:52px minmax(0,1fr);gap:16px}
+.step.done{border-color:var(--green)}
+.num{width:52px;height:52px;border-radius:50%;background:var(--red);color:#fff;font:700 24px Fredoka,sans-serif;display:grid;place-items:center}
+.step.done .num{background:var(--green)}
+h2{font:700 22px/1.2 Fredoka,sans-serif;margin:4px 0 8px}
+.step p,.step li{color:var(--soft);margin:0 0 8px}
+.step ol{margin:0 0 10px;padding-left:20px}
+b{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;min-height:46px;padding:10px 18px;border-radius:14px;background:var(--green);color:#fff;font:700 16px Fredoka,sans-serif;text-decoration:none;margin:4px 8px 8px 0;border:0;cursor:pointer}
+.btn.alt{background:var(--gold);color:#3a2600}
+.btn:focus-visible,.check input:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.check{display:flex;align-items:center;gap:10px;font-weight:700;margin-top:6px;cursor:pointer;min-height:44px}
+.check input{width:24px;height:24px;accent-color:var(--green)}
+.note{background:light-dark(#fff3cf,#3a2e10);border-radius:14px;padding:12px 16px;color:var(--ink);font-size:15px;margin:8px 0}
+code{background:var(--line);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+.end{text-align:center;font:700 22px Fredoka,sans-serif;color:var(--green);padding-bottom:40px}
+@media(max-width:600px){.hero .in{grid-template-columns:1fr}.pic{max-height:220px}.step{grid-template-columns:1fr}.num{width:44px;height:44px;font-size:20px}}
+</style>
+</head>
+<body>
+<header class="band hero">
+  <div class="in">
+    <div>
+      <span class="badge">Édition Noël 🎄</span>
+      <h1>Ton jeu Goober Grab est prêt</h1>
+      <p>Il te reste 5 étapes pour le mettre en ligne sur Roblox. Coche chaque étape quand tu l'as faite : la page s'en souvient.</p>
+      <p><b style="color:#fff">Important :</b> il faut un ordinateur Windows ou un Mac. Roblox Studio ne marche pas sur téléphone ni sur tablette.</p>
+    </div>
+    <svg class="pic" viewBox="0 0 400 400" role="img" aria-label="Un Goober avec un bonnet de Père Noël sous la neige">
+      <defs>
+        <radialGradient id="body" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#9fe0ff"/><stop offset="1" stop-color="#3d8fd6"/></radialGradient>
+        <radialGradient id="glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffcf3f" stop-opacity=".5"/><stop offset="1" stop-color="#ffcf3f" stop-opacity="0"/></radialGradient>
+      </defs>
+      <circle cx="200" cy="215" r="190" fill="url(#glow)"/>
+      <ellipse cx="200" cy="352" rx="170" ry="30" fill="#fff" opacity=".95"/>
+      <ellipse cx="200" cy="340" rx="95" ry="14" fill="#000" opacity=".15"/>
+      <circle cx="150" cy="330" r="26" fill="#2f74b8"/><circle cx="250" cy="330" r="26" fill="#2f74b8"/>
+      <circle cx="200" cy="230" r="112" fill="url(#body)"/>
+      <circle cx="160" cy="215" r="30" fill="#fff"/><circle cx="240" cy="215" r="30" fill="#fff"/>
+      <circle cx="166" cy="222" r="14" fill="#1a1a1a"/><circle cx="234" cy="222" r="14" fill="#1a1a1a"/>
+      <circle cx="171" cy="216" r="5" fill="#fff"/><circle cx="239" cy="216" r="5" fill="#fff"/>
+      <path d="M168 272 Q200 300 232 272" stroke="#5a1a1a" stroke-width="9" fill="none" stroke-linecap="round"/>
+      <path d="M110 150 Q200 20 300 150 Z" fill="#e0283a"/>
+      <path d="M255 85 Q320 70 330 135" stroke="#e0283a" stroke-width="26" fill="none" stroke-linecap="round"/>
+      <circle cx="332" cy="142" r="20" fill="#fff"/>
+      <rect x="98" y="138" width="204" height="30" rx="15" fill="#fff"/>
+      <g fill="#fff" opacity=".9">
+        <circle class="flake" cx="40" cy="20" r="5" style="animation-duration:7s"/>
+        <circle class="flake" cx="90" cy="0" r="3" style="animation-duration:9s;animation-delay:-3s"/>
+        <circle class="flake" cx="330" cy="10" r="4" style="animation-duration:8s;animation-delay:-5s"/>
+        <circle class="flake" cx="370" cy="0" r="6" style="animation-duration:10s;animation-delay:-2s"/>
+        <circle class="flake" cx="60" cy="0" r="4" style="animation-duration:11s;animation-delay:-7s"/>
+        <circle class="flake" cx="290" cy="0" r="3" style="animation-duration:6s;animation-delay:-1s"/>
+      </g>
+    </svg>
+  </div>
+</header>
+
+<main class="band">
+  <div class="progress"><span id="count">0 / 5</span><div class="bar"><i id="fill"></i></div></div>
+
+  <section class="step" data-id="s1">
+    <div class="num">1</div>
+    <div>
+      <h2>Installe Roblox Studio (gratuit)</h2>
+      <p>Sur l'ordinateur, ouvre ce lien, clique sur <b>Start Creating</b>, télécharge Roblox Studio et connecte-toi avec <b>ton compte Roblox</b>.</p>
+      <a class="btn" href="https://create.roblox.com/">Télécharger Roblox Studio</a>
+      <label class="check"><input type="checkbox"> C'est fait</label>
+    </div>
+  </section>
+
+  <section class="step" data-id="s2">
+    <div class="num">2</div>
+    <div>
+      <h2>Télécharge ton jeu</h2>
+      <p>Ton jeu tient dans un seul fichier : <code>GooberGrab.rbxlx</code>.</p>
+      <ol>
+        <li>Le plus simple : ouvre <b>ta conversation avec Claude</b> sur l'ordinateur et clique sur le fichier <b>GooberGrab.rbxlx</b> pour le télécharger.</li>
+        <li>Ou bien : clique sur le bouton jaune. Si une page pleine de texte s'ouvre, fais <b>Ctrl + S</b> (Windows) ou <b>Cmd + S</b> (Mac) pour l'enregistrer, avec le nom <code>GooberGrab.rbxlx</code>.</li>
+      </ol>
+      <a class="btn alt" href="GooberGrab.rbxlx" target="_blank" rel="noopener">Ouvrir le fichier du jeu</a>
+      <label class="check"><input type="checkbox"> J'ai le fichier</label>
+    </div>
+  </section>
+
+  <section class="step" data-id="s3">
+    <div class="num">3</div>
+    <div>
+      <h2>Ouvre-le et teste</h2>
+      <p><b>Double-clique</b> sur <code>GooberGrab.rbxlx</code>. Sinon, dans Roblox Studio, va dans <b>File → Open from File</b>.</p>
+      <p>Clique sur le gros bouton <b>Play</b> en haut. La map, la neige, le sapin et les Goobers apparaissent tout seuls en quelques secondes.</p>
+      <div class="note">S'il y a du texte <b>rouge</b> en bas, dans la fenêtre <b>Output</b> (menu <b>View → Output</b>), copie-le et envoie-le à Claude : il le corrigera.</div>
+      <label class="check"><input type="checkbox"> Le jeu marche</label>
+    </div>
+  </section>
+
+  <section class="step" data-id="s4">
+    <div class="num">4</div>
+    <div>
+      <h2>Publie-le sur Roblox</h2>
+      <ol>
+        <li>Arrête le test (bouton carré <b>Stop</b>).</li>
+        <li><b>File → Publish to Roblox</b>, donne-lui le nom <b>Goober Grab</b>, puis clique sur <b>Create</b>.</li>
+        <li><b>Home → Game Settings → Security</b> : active <b>Enable Studio Access to API Services</b> (sinon les joueurs perdent leur progression).</li>
+        <li><b>Game Settings → Places</b> : mets <b>Max Players = 8</b>.</li>
+        <li>Clique sur <b>Save</b>, puis refais <b>File → Publish to Roblox</b>.</li>
+      </ol>
+      <label class="check"><input type="checkbox"> Le jeu est publié</label>
+    </div>
+  </section>
+
+  <section class="step" data-id="s5">
+    <div class="num">5</div>
+    <div>
+      <h2>Rends-le public et gagne des Robux</h2>
+      <ol>
+        <li>Sur <b>create.roblox.com</b>, ouvre ton jeu, puis <b>Configure → Basic Settings</b> et passe-le en <b>Public</b>.</li>
+        <li>Dans <b>Monetization → Passes</b> et <b>Developer Products</b>, crée les articles (2x Cash, VIP, Festive Pass, Christmas Present…).</li>
+        <li>Envoie leurs numéros (IDs) à Claude : il les mettra dans le jeu pour toi.</li>
+      </ol>
+      <a class="btn" href="https://create.roblox.com/dashboard/creations">Ouvrir mes créations Roblox</a>
+      <label class="check"><input type="checkbox"> Mon jeu est en ligne</label>
+    </div>
+  </section>
+
+  <p class="end" id="end" hidden>Bravo ! Ton jeu est en ligne. Joyeux Noël 🎄</p>
+</main>
+
+<script>
+{
+  const steps = [...document.querySelectorAll('.step')];
+  const key = 'goober-guide-steps';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) { saved = {}; }
+  const update = () => {
+    const done = steps.filter(s => s.querySelector('input').checked).length;
+    document.getElementById('count').textContent = done + ' / ' + steps.length;
+    document.getElementById('fill').style.width = (done / steps.length * 100) + '%';
+    document.getElementById('end').hidden = done !== steps.length;
+  };
+  for (const s of steps) {
+    const box = s.querySelector('input');
+    box.checked = !!saved[s.dataset.id];
+    s.classList.toggle('done', box.checked);
+    box.addEventListener('change', () => {
+      saved[s.dataset.id] = box.checked;
+      s.classList.toggle('done', box.checked);
+      try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) {}
+      update();
+    });
+  }
+  update();
+}
+</script>
+</body>
+</html>
