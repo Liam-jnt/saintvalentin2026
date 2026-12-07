@@ -27,6 +27,7 @@ local Remotes = {
 	ClaimDaily = remote("RemoteFunction", "ClaimDaily"),
 	ClaimAdvent = remote("RemoteFunction", "ClaimAdvent"),
 	BuyUpgrade = remote("RemoteFunction", "BuyUpgrade"),
+	TestBuy = remote("RemoteFunction", "TestBuy"),
 }
 remotesFolder.Parent = ReplicatedStorage
 

@@ -179,8 +179,41 @@ local function processReceipt(receipt)
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 
+local function grantPass(player, name)
+	local pass = Config.GamePasses[name]
+	owned[player] = owned[player] or {}
+	owned[player][name] = true
+	applyPassEffects(player)
+	if name == "FestivePass" then
+		S.Christmas.GrantPassReward(player)
+		S.Christmas.ApplyTrail(player)
+	end
+	S.Notify(player, pass.Name .. " unlocked! Thank you!", Color3.fromRGB(255, 215, 0))
+	S.NotifyAll(player.DisplayName .. " just bought " .. pass.Name .. "!", Color3.fromRGB(255, 215, 0))
+end
+
+-- MODE TEST (seulement dans Roblox Studio) : simule un achat gratuit
+-- pour tester les objets du shop avant d'avoir créé les vrais IDs Robux.
+local function testBuy(player, kind, name)
+	if not game:GetService("RunService"):IsStudio() then
+		return false, "Test purchases only work in Studio"
+	end
+	if kind == "Pass" and Config.GamePasses[name] then
+		grantPass(player, name)
+		return true, "[STUDIO TEST] " .. Config.GamePasses[name].Name .. " given for free"
+	elseif kind == "Product" and handlers[name] then
+		local ok, granted = pcall(handlers[name], player)
+		if ok and granted then
+			return true, "[STUDIO TEST] " .. Config.DevProducts[name].Name .. " given for free"
+		end
+		return false, "Test failed: " .. tostring(granted)
+	end
+	return false, "Unknown item"
+end
+
 function MonetizationService.Start()
 	MarketplaceService.ProcessReceipt = processReceipt
+	S.Remotes.TestBuy.OnServerInvoke = testBuy
 
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 		if not purchased then
@@ -188,15 +221,7 @@ function MonetizationService.Start()
 		end
 		for name, pass in Config.GamePasses do
 			if pass.Id == passId then
-				owned[player] = owned[player] or {}
-				owned[player][name] = true
-				applyPassEffects(player)
-				if name == "FestivePass" then
-					S.Christmas.GrantPassReward(player)
-					S.Christmas.ApplyTrail(player)
-				end
-				S.Notify(player, pass.Name .. " unlocked! Thank you!", Color3.fromRGB(255, 215, 0))
-				S.NotifyAll(player.DisplayName .. " just bought " .. pass.Name .. "!", Color3.fromRGB(255, 215, 0))
+				grantPass(player, name)
 			end
 		end
 	end)

@@ -174,7 +174,7 @@ end
 -- ------------------------------------------------------------
 Config.GamePasses = {
 	DoubleCash = { Id = 0, Name = "2x Cash", Desc = "Double all your income forever", Price = 199 },
-	VIP = { Id = 0, Name = "VIP", Desc = "+25% cash, auto-collect, VIP tag", Price = 299 },
+	VIP = { Id = 0, Name = "VIP", Desc = "+25% cash forever + VIP tag", Price = 299 },
 	ExtraSlots = { Id = 0, Name = "+5 Slots", Desc = "5 more brainrot slots in your base", Price = 149 },
 	FastWalk = { Id = 0, Name = "Speed Boots", Desc = "Run faster to steal & escape", Price = 99 },
 	TripleCash = { Id = 0, Name = "3x Cash", Desc = "TRIPLE income forever (stacks with 2x = x6!)", Price = 499, Badge = "BEST VALUE" },

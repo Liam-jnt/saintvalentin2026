@@ -200,7 +200,19 @@ local function robuxCard(pg, order, item, isPass, color)
 	local c = card(pg, order, item.Name, item.Desc, color, item.Badge)
 	button({ Size = UDim2.new(1, -16, 0, 50), Position = UDim2.new(0, 8, 1, -58), Text = "R$ " .. item.Price, BackgroundColor3 = Color3.fromRGB(40, 200, 90), Parent = c }, function()
 		if item.Id == 0 then
-			toast("Coming soon!", Color3.fromRGB(255, 200, 80))
+			if RunService:IsStudio() then
+				-- dans Studio : achat de test gratuit pour essayer l'objet
+				local key
+				for k, v in (isPass and Config.GamePasses or Config.DevProducts) do
+					if v == item then
+						key = k
+					end
+				end
+				local ok, msg = Remotes.TestBuy:InvokeServer(isPass and "Pass" or "Product", key)
+				toast(msg, ok and Color3.fromRGB(110, 255, 110) or Color3.fromRGB(255, 120, 120))
+			else
+				toast("Coming soon!", Color3.fromRGB(255, 200, 80))
+			end
 			return
 		end
 		if isPass then

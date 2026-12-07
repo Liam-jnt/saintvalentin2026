@@ -346,24 +346,28 @@ function BaseService.Start()
 		while true do
 			task.wait(1)
 			for _, base in bases do
-				local owner = base.Owner
-				if owner and S.Data.Get(owner) then
-					local mult = S.Progress.GetMultiplier(owner)
-					local auto = S.Monetization.OwnsPass(owner, "VIP")
-					local pending = 0
-					for _, slot in base.Slots do
-						if slot.Data then
-							local inc = Factory.GetIncome(slot.Data.Id, slot.Data.Mut) * mult
-							if auto then
-								S.Progress.AddCash(owner, inc)
-							else
-								slot.Stored += inc
-								pending += slot.Stored
-								slot.Label.Text = Util.Money(slot.Stored)
+				-- pcall : une erreur sur une base ne doit jamais bloquer l'argent des autres
+				local ok, err = pcall(function()
+					local owner = base.Owner
+					if owner and S.Data.Get(owner) then
+						-- l'argent par seconde arrive DIRECTEMENT dans le porte-monnaie
+						local mult = S.Progress.GetMultiplier(owner)
+						local total = 0
+						for _, slot in base.Slots do
+							if slot.Data then
+								local inc = Factory.GetIncome(slot.Data.Id, slot.Data.Mut) * mult
+								total += inc
+								slot.Label.Text = "+" .. Util.Money(inc) .. "/s"
 							end
 						end
+						if total > 0 then
+							S.Progress.AddCash(owner, total)
+						end
+						base.CollectLabel.Text = "+" .. Util.Money(total) .. "/s"
 					end
-					base.CollectLabel.Text = pending > 0 and ("COLLECT\n" .. Util.Money(pending)) or (auto and "AUTO" or "COLLECT")
+				end)
+				if not ok then
+					warn("[Income] " .. tostring(err))
 				end
 			end
 		end
