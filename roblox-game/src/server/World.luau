@@ -81,7 +81,7 @@ local function setupLighting()
 	Lighting.Ambient = C(70, 70, 80)
 	Lighting.OutdoorAmbient = C(150, 150, 165)
 	local a = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-	a.Density = 0.28
+	a.Density = 0.32
 	a.Offset = 0.1
 	a.Color = C(199, 220, 255)
 	a.Decay = C(110, 150, 230)
@@ -117,10 +117,10 @@ local function buildTerrain()
 	local T = workspace.Terrain
 	T:Clear()
 	-- sol en herbe (surface à y = 0)
-	T:FillBlock(CFrame.new(0, -8, 0), Vector3.new(600, 16, 440), M.Grass)
+	T:FillBlock(CFrame.new(0, -8, 0), Vector3.new(1100, 16, 940), M.Grass)
 	if WINTER then
 		-- l'hiver : une couche de neige par-dessus l'herbe, avec quelques touffes qui dépassent
-		T:FillBlock(CFrame.new(0, -1, 0), Vector3.new(600, 2, 440), M.Snow)
+		T:FillBlock(CFrame.new(0, -1, 0), Vector3.new(1100, 2, 940), M.Snow)
 		local rng = Random.new(77)
 		for _ = 1, 60 do
 			local x, z = rng:NextNumber(-280, 280), rng:NextNumber(-210, 210)
@@ -252,6 +252,92 @@ local function fountain(parent, pos)
 	light(top, C(120, 200, 255), 18, 1)
 end
 
+-- ------------------------------------------------------------
+-- Enceinte : clôture en bois avec lanternes, rangée de sapins,
+-- et un cercle de montagnes (enneigées l'hiver) tout autour :
+-- on ne voit plus jamais le vide au bord de la map.
+-- ------------------------------------------------------------
+local EDGE_X, EDGE_Z = 288, 208
+
+local function perimeter(step, inset, fn)
+	local x, z = EDGE_X - inset, EDGE_Z - inset
+	for px = -x, x, step do
+		fn(Vector3.new(px, 0, -z), Vector3.new(0, 0, -1))
+		fn(Vector3.new(px, 0, z), Vector3.new(0, 0, 1))
+	end
+	for pz = -z + step, z - step, step do
+		fn(Vector3.new(-x, 0, pz), Vector3.new(-1, 0, 0))
+		fn(Vector3.new(x, 0, pz), Vector3.new(1, 0, 0))
+	end
+end
+
+local function buildEnclosure(deco)
+	local T = workspace.Terrain
+	local rng = Random.new(1225)
+	local rock = M.Rock
+	local top = WINTER and M.Snow or M.Grass
+
+	-- montagnes : un anneau proche + un anneau lointain plus haut
+	local function mountain(pos, r)
+		T:FillBall(pos + Vector3.new(0, -r * 0.25, 0), r, rock)
+		T:FillBall(pos + Vector3.new(0, r * 0.12, 0), r * 0.72, top)
+		if not WINTER then
+			-- l'été : sommets en roche, flancs en herbe
+			T:FillBall(pos + Vector3.new(0, r * 0.42, 0), r * 0.38, rock)
+		end
+	end
+	perimeter(46, 0, function(p, out)
+		local r = rng:NextNumber(34, 58)
+		mountain(p + out * (r * 0.95 + 4) + Vector3.new(rng:NextNumber(-10, 10), 0, rng:NextNumber(-10, 10)) * (Vector3.one - out:Abs()), r)
+	end)
+	perimeter(95, -40, function(p, out)
+		local r = rng:NextNumber(70, 105)
+		mountain(p + out * (r * 0.9 + 30), r)
+	end)
+	-- gros pics dans les coins
+	for _, c in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
+		mountain(Vector3.new(c.X * (EDGE_X + 90), 0, c.Z * (EDGE_Z + 90)), 115)
+	end
+
+	-- clôture en bois (poteaux + 2 lisses) avec lanternes
+	local fence = Instance.new("Folder")
+	fence.Name = "Fence"
+	fence.Parent = deco
+	local woodC = C(120, 80, 50)
+	perimeter(8, 0, function(p)
+		part({ Name = "FencePost", Size = Vector3.new(1, 5, 1), CFrame = CFrame.new(p + Vector3.new(0, 2.5, 0)), Color = woodC, Material = M.WoodPlanks, Parent = fence })
+		if WINTER then
+			part({ Name = "PostSnow", Size = Vector3.new(1.3, 0.45, 1.3), CFrame = CFrame.new(p + Vector3.new(0, 5.2, 0)), Color = C(250, 252, 255), Material = M.Snow, CanCollide = false, Parent = fence })
+		end
+	end)
+	for _, side in {
+		{ Vector3.new(0, 0, -EDGE_Z), Vector3.new(EDGE_X * 2, 0, 0) },
+		{ Vector3.new(0, 0, EDGE_Z), Vector3.new(EDGE_X * 2, 0, 0) },
+		{ Vector3.new(-EDGE_X, 0, 0), Vector3.new(0, 0, EDGE_Z * 2) },
+		{ Vector3.new(EDGE_X, 0, 0), Vector3.new(0, 0, EDGE_Z * 2) },
+	} do
+		for _, y in { 1.8, 3.8 } do
+			part({ Name = "FenceRail", Size = side[2] + Vector3.new(0.5, 0.5, 0.5), CFrame = CFrame.new(side[1] + Vector3.new(0, y, 0)), Color = woodC:Lerp(C(255, 255, 255), 0.1), Material = M.WoodPlanks, Parent = fence })
+		end
+	end
+	perimeter(40, 0, function(p)
+		part({ Name = "LanternPost", Size = Vector3.new(0.8, 8, 0.8), CFrame = CFrame.new(p + Vector3.new(0, 4, 0)), Color = C(40, 40, 45), Material = M.Metal, Parent = fence })
+		local glow = part({ Name = "Lantern", Size = Vector3.new(1.6, 2, 1.6), CFrame = CFrame.new(p + Vector3.new(0, 8.6, 0)), Color = C(255, 205, 130), Material = M.Neon, CanCollide = false, Parent = fence })
+		part({ Name = "LanternCap", Size = Vector3.new(2.2, 0.4, 2.2), CFrame = CFrame.new(p + Vector3.new(0, 9.8, 0)), Color = C(40, 40, 45), Material = M.Metal, Parent = fence })
+		light(glow, C(255, 190, 120), 22, 1.3)
+	end)
+
+	-- rangée d'arbres juste derrière la clôture (côté montagnes)
+	perimeter(17, -9, function(p)
+		local pos = p + Vector3.new(rng:NextNumber(-4, 4), 0, rng:NextNumber(-4, 4))
+		if WINTER or rng:NextNumber() < 0.4 then
+			pine(deco, pos, rng:NextNumber(1.1, 1.8))
+		else
+			tree(deco, pos, rng:NextNumber(1.2, 1.8), rng)
+		end
+	end)
+end
+
 local function buildDecor(map)
 	local deco = Instance.new("Folder")
 	deco.Name = "Decor"
@@ -322,6 +408,8 @@ local function buildDecor(map)
 	if not Config.IsChristmas() then
 		fountain(deco, Vector3.new(0, 0, -20))
 	end
+	buildEnclosure(deco)
+
 	-- murs invisibles au bord de la map
 	for _, w in { { Vector3.new(0, 30, 212), Vector3.new(600, 80, 2) }, { Vector3.new(0, 30, -212), Vector3.new(600, 80, 2) }, { Vector3.new(292, 30, 0), Vector3.new(2, 80, 440) }, { Vector3.new(-292, 30, 0), Vector3.new(2, 80, 440) } } do
 		part({ Name = "Boundary", Size = w[2], CFrame = CFrame.new(w[1]), Transparency = 1, Parent = deco })
